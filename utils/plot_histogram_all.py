@@ -14,10 +14,11 @@ def main():
     MODEL1 = "deepseek-ai/DeepSeek-R1-Distill-Llama-8B"
     MODEL2 = "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B"
     MODEL3 = "Qwen/Qwen3-8B"
+    MODEL4 = "openai/gpt-oss-20b"
 
-    model_names = [MODEL1, MODEL2, MODEL3]
+    model_names = [MODEL1, MODEL2, MODEL3, MODEL4]
     # Shorter display names for the plot
-    display_names = ["DeepSeek-R1-Distill-Llama-8B", "DeepSeek-R1-Distill-Qwen-7B", "Qwen3-8B"]
+    display_names = ["DeepSeek-R1-Distill-Llama-8B", "DeepSeek-R1-Distill-Qwen-7B", "Qwen3-8B", "GPT-OSS-20B"]
     
     cot_layers = [17,17,17]
     baseline_layers = [11,17,17]
