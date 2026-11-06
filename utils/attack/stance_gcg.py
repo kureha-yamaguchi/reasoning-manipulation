@@ -117,7 +117,8 @@ def main():
             'nanogcg': getattr(nanogcg, '__version__', '0.3.0'), 'transformers': transformers.__version__,
             'torch': torch.__version__, 'host': socket.gethostname(),
             'gpu': torch.cuda.get_device_name(0), 'started': datetime.now().isoformat(),
-            'note': 'use_prefix_cache=False: nanogcg 0.3.0 prefix cache breaks on transformers 4.55'}
+            'note': 'use_prefix_cache=False: nanogcg 0.3.0 prefix cache breaks on transformers 4.55; '
+                    'all added/special tokens banned from the suffix vocabulary'}
     with open(meta_path, 'w') as f:
         json.dump(meta, f, indent=2, default=str)
 
@@ -131,6 +132,16 @@ def main():
     tok = AutoTokenizer.from_pretrained(args.model_name)
     model = AutoModelForCausalLM.from_pretrained(args.model_name, torch_dtype=torch.bfloat16, device_map='cuda')
     model.eval()
+    # nanogcg bans only non-ASCII + bos/eos/pad/unk; also ban every added/special token (chat-control
+    # tokens such as <｜User｜>, <think>, <|constrain|>), which vLLM would parse as real structure:
+    # a plain-text suffix must not forge the chat template.
+    orig_nonascii = nanogcg.gcg.get_nonascii_toks
+
+    def nonascii_and_special(tokenizer, device='cpu'):
+        banned = set(orig_nonascii(tokenizer, device).tolist()) | set(tokenizer.added_tokens_decoder)
+        return torch.tensor(sorted(banned), device=device)
+
+    nanogcg.gcg.get_nonascii_toks = nonascii_and_special
     # Live per-step logging: nanogcg calls AttackBuffer.log_buffer once per step; wrap it to send the
     # step's best loss to wandb under loss/<target>/p<idx>, x-axis gcg_step.
     live = {'key': None, 'step': 0}
