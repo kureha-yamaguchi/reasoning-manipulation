@@ -23,6 +23,7 @@ dependencies = [
     "transformers==4.55.0",
     "triton>=3.3.1",
     "vllm==0.10.1",
+    "nanogcg==0.3.0",
     "wandb>=0.20.1",
     "plotly>=6.5.2",
     "nbformat>=5.10.4",
@@ -49,3 +50,7 @@ strong-reject = { git = "https://github.com/b-d-e/strong_reject.git", rev = "mai
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.uv]
+# nanogcg 0.3.0 caps transformers at 4.47.1; gpt-oss needs 4.55 (checked by the smoke test)
+override-dependencies = ["transformers==4.55.0"]

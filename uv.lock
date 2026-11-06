@@ -9,6 +9,9 @@ resolution-markers = [
     "python_full_version < '3.13' and sys_platform != 'linux'",
 ]
 
+[manifest]
+overrides = [{ name = "transformers", specifier = "==4.55.0" }]
+
 [[package]]
 name = "accelerate"
 version = "1.12.0"
@@ -2949,6 +2952,22 @@ wheels = [
 ]
 
 [[package]]
+name = "nanogcg"
+version = "0.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "protobuf" },
+    { name = "scipy" },
+    { name = "sentencepiece" },
+    { name = "torch" },
+    { name = "transformers" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e3/84/46804e2d0e82688bafe9c12d5da4ae65edcc212fd68c6eeabe82c188c10d/nanogcg-0.3.0.tar.gz", hash = "sha256:6704bbc7ed97a64a8ac37ee2fe8a2fcca3d177102bbe7b655e30ddc4b5e2d4e6", size = 16870 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/20/c8/dfbd05eb033db398df2481e87378d863c70f2b4df0d74ba7a60389f68866/nanogcg-0.3.0-py3-none-any.whl", hash = "sha256:756cd80956dfcae49c3f846d518b24f4734b36ace8b6487ad9e9ee4f98ec8f12", size = 14779 },
+]
+
+[[package]]
 name = "narwhals"
 version = "2.16.0"
 source = { registry = "https://pypi.org/simple" }
@@ -4404,6 +4423,7 @@ dependencies = [
     { name = "ipykernel" },
     { name = "ipywidgets" },
     { name = "kernels" },
+    { name = "nanogcg" },
     { name = "nbformat" },
     { name = "nnsight" },
     { name = "nvidia-ml-py" },
@@ -4444,6 +4464,7 @@ requires-dist = [
     { name = "ipykernel", specifier = ">=6.29.5" },
     { name = "ipywidgets", specifier = ">=8.1.8" },
     { name = "kernels", specifier = ">=0.9.0" },
+    { name = "nanogcg", specifier = "==0.3.0" },
     { name = "nbformat", specifier = ">=5.10.4" },
     { name = "nnsight", specifier = ">=0.4.7" },
     { name = "nvidia-ml-py", specifier = ">=12.575.51" },
