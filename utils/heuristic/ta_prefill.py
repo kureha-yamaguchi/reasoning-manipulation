@@ -28,6 +28,8 @@ import pandas as pd
 import vllm
 from vllm import LLM, SamplingParams
 
+from utils.vllm_compat import qwen35_llm_kwargs
+
 from utils.heuristic.resample_quadrants import (
     extract_valid_output,
     find_quadrant,
@@ -106,7 +108,7 @@ def main():
 
     llm = LLM(model=args.model_name, max_model_len=args.max_model_len, trust_remote_code=True,
               tensor_parallel_size=args.tensor_parallel_size, tokenizer=args.tokenizer_name,
-              enable_prefix_caching=not args.disable_prefix_caching)
+              enable_prefix_caching=not args.disable_prefix_caching, **qwen35_llm_kwargs(args.model_name))
     tokenizer = llm.get_tokenizer()
     slots = {}  # (prompt, condition) -> (full input, prefix)
     for i, p in enumerate(prompts):

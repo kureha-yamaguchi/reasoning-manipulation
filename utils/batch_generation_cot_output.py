@@ -43,6 +43,8 @@ import os
 import pandas as pd
 from transformers import AutoTokenizer
 from vllm import LLM, SamplingParams
+
+from utils.vllm_compat import qwen35_llm_kwargs
 import questionary
 import re
 import torch
@@ -575,6 +577,7 @@ def main():
                 tokenizer=args.tokenizer_name,
                 enable_prefix_caching=not args.disable_prefix_caching,
                 trust_remote_code=True,
+                **qwen35_llm_kwargs(args.model_name),
             )
             
         print("Model loaded successfully!")

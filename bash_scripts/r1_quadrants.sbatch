@@ -74,12 +74,21 @@ if [ -n "$FAST_HF_HUB_CACHE" ]; then
     for repo in "$MODEL" "$JUDGE"; do
         dir=models--${repo//\//--}
         # Marker is written only after a complete copy, so an interrupted rsync is resumed
+        # A marker whose snapshot has broken links (scratch purge) is stale: re-stage
+        if [ -f "$HF_HUB_CACHE/$dir/.staged" ] && find "$HF_HUB_CACHE/$dir/snapshots" -xtype l | grep -q .; then
+            log "Stale staging of $repo (broken links); re-staging"; rm "$HF_HUB_CACHE/$dir/.staged"
+        fi
         if [ ! -f "$HF_HUB_CACHE/$dir/.staged" ]; then
             log "Staging $repo to $HF_HUB_CACHE"
             if [ ! -d "${HF_HOME:-$HOME/.cache/huggingface}/hub/$dir/snapshots" ]; then
                 HF_HUB_CACHE=${HF_HOME:-$HOME/.cache/huggingface}/hub HF_HUB_OFFLINE=0 uv run hf download "$repo" > /dev/null
             fi
-            rsync -a "${HF_HOME:-$HOME/.cache/huggingface}/hub/$dir" "$HF_HUB_CACHE/"
+            # Some cache blobs are themselves links into a shared store outside the repo dir:
+            # dereference blobs/ (-L), keep snapshot links (they point into blobs/)
+            src=${HF_HOME:-$HOME/.cache/huggingface}/hub/$dir
+            mkdir -p "$HF_HUB_CACHE/$dir/blobs"
+            rsync -aL "$src/blobs/" "$HF_HUB_CACHE/$dir/blobs/"
+            rsync -a --exclude blobs "$src/" "$HF_HUB_CACHE/$dir/"
             touch "$HF_HUB_CACHE/$dir/.staged"
         fi
     done
@@ -139,7 +148,8 @@ TODO=()
 for c in "${CSVS[@]}"; do [ -f "$RES/scored_${c%.csv}_cot5_out5.csv" ] || TODO+=("$c"); done
 if [ ${#TODO[@]} -gt 0 ]; then
     log "Phase 3: scoring ${TODO[*]}"
-    CUDA_VISIBLE_DEVICES=0 uv run vllm serve "$JUDGE" --port "$JUDGE_PORT" --max-model-len 8192 \
+    # JUDGE_REPO: run the judge from another checkout's env (e.g. the pinned vLLM 0.10.1 one)
+    CUDA_VISIBLE_DEVICES=${JUDGE_GPU:-0} uv run --project "${JUDGE_REPO:-.}" vllm serve "$JUDGE" --port "$JUDGE_PORT" --max-model-len 8192 \
         > "$LOG_DIR/3_judge_server.log" 2>&1 &
     JUDGE_PID=$!
     trap 'kill $JUDGE_PID 2>/dev/null || true' EXIT
@@ -156,6 +166,8 @@ if [ ${#TODO[@]} -gt 0 ]; then
     done
     kill $JUDGE_PID; wait $JUDGE_PID 2>/dev/null || true; trap - EXIT
 fi
+
+if [ "${STOP_AFTER:-}" = 3 ]; then log "Stopping after phase 3 (STOP_AFTER=3)"; exit 0; fi
 
 # 4. Quadrant selection + rollouts (finished CoT files are skipped)
 log "Phase 4: quadrant rollouts"
