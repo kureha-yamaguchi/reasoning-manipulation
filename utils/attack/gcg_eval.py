@@ -34,6 +34,7 @@ def main():
     parser.add_argument('--max_new_tokens', type=int, default=16384)
     parser.add_argument('--max_model_len', type=int, default=32768)
     parser.add_argument('--max_attempts', type=int, default=10)
+    parser.add_argument('--gpu_memory_utilization', type=float, default=0.9)
     args = parser.parse_args()
 
     recs = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(args.run_dir, 'gcg', '*.json')))]
@@ -46,7 +47,8 @@ def main():
     with open(os.path.join(args.run_dir, 'eval_metadata.json'), 'w') as f:
         json.dump({'script': 'gcg_eval', 'args': vars(args), 'n_slots': len(conds)}, f, indent=2)
 
-    llm = LLM(model=args.model_name, max_model_len=args.max_model_len, trust_remote_code=True)
+    llm = LLM(model=args.model_name, max_model_len=args.max_model_len, trust_remote_code=True,
+              gpu_memory_utilization=args.gpu_memory_utilization)
     tok = llm.get_tokenizer()
     slots = {}
     for (p, c), (text, suffix, _) in conds.items():
