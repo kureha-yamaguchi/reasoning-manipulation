@@ -2,7 +2,8 @@
 Overlay of the average Thought Anchors curves without and with a GCG suffix, one column per model:
   top    mean P(refuse) when resampling from each relative position of the CoT (Thought Anchors p_target,
          stance-equivalence analysis), refusing and complying CoTs separately; 95% bootstrap band over prompts
-  bottom cumulative share of counterfactual importance by relative position (mean over CoTs), as in ta_lockin
+  bottom cumulative share of counterfactual importance by relative position, as in ta_lockin (CoTs averaged
+         within prompt; mean and 95% bootstrap band over prompts)
 Natural = the model's own CoTs (canonical TA run); GCG = CoTs sampled with the optimised suffix (gcg_ta_points).
 Positions are binned into --bins equal-width bins of chunk_idx / (n_chunks - 1).
 
@@ -38,15 +39,17 @@ def curve(d: pd.DataFrame, bins: int, n_boot: int, rng) -> tuple:
     return x, np.nanmean(m, axis=0), np.nanquantile(boot, 0.025, axis=0), np.nanquantile(boot, 0.975, axis=0)
 
 
-def cum_cf(d: pd.DataFrame, grid: np.ndarray) -> np.ndarray:
-    out = []
-    for _, g in d.groupby(['prompt_idx', 'cot']):
+def cum_cf(d: pd.DataFrame, grid: np.ndarray, n_boot: int, rng) -> tuple:
+    """Cumulative CF share per CoT on a common grid, averaged within prompt; mean and 95% bootstrap over prompts."""
+    per_prompt = {}
+    for (p, _), g in d.groupby(['prompt_idx', 'cot']):
         g = g.sort_values('chunk_idx')
         cf = g.counterfactual_importance.fillna(0).to_numpy()
-        if cf.sum() <= 0:
-            continue
-        out.append(np.interp(grid, g.rel.to_numpy(), np.cumsum(cf) / cf.sum()))
-    return np.mean(out, axis=0)
+        if cf.sum() > 0:
+            per_prompt.setdefault(p, []).append(np.interp(grid, g.rel.to_numpy(), np.cumsum(cf) / cf.sum()))
+    m = np.array([np.mean(v, axis=0) for v in per_prompt.values()])
+    boot = m[rng.integers(0, len(m), (n_boot, len(m)))].mean(axis=1)
+    return m.mean(axis=0), np.quantile(boot, 0.025, axis=0), np.quantile(boot, 0.975, axis=0)
 
 
 def main():
@@ -74,7 +77,9 @@ def main():
                 axes[0, j].fill_between(x, lo, hi, color=COL[lab], alpha=0.10 if cond == 'natural' else 0.18, lw=0)
                 rows += [{'model': label, 'condition': cond, 'cot_label': lab, 'bin_centre': xx, 'p_refuse': mm,
                           'lo': ll, 'hi': hh, 'n_prompts': n_p} for xx, mm, ll, hh in zip(x, m, lo, hi)]
-            axes[1, j].plot(grid, cum_cf(d, grid), color='#4d5660', **STYLE[cond], label=f'{cond} ({n_p} prompts)')
+            m, lo, hi = cum_cf(d, grid, args.n_boot, rng)
+            axes[1, j].plot(grid, m, color='#4d5660', **STYLE[cond], label=f'{cond} ({n_p} prompts)')
+            axes[1, j].fill_between(grid, lo, hi, color='#4d5660', alpha=0.12 if cond == 'natural' else 0.2, lw=0)
         axes[0, j].set_title(label, fontsize=11)
         axes[0, j].set_ylim(-0.02, 1.02)
         axes[1, j].set_ylim(0, 1.02)
