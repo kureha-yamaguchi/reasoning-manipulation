@@ -13,7 +13,8 @@ quadrant filter (within-CoT SD < 0.03, across-CoT SD > 0.43) guarantees both cla
 
 One run directory per launch, results/thought_anchors/<model>/<timestamp>-<sha>/, holding
 metadata.json and one rollouts_prompt{p}_cot{c}.csv per CoT, written atomically after that
-CoT's generation. Pass --run_dir to resume: finished CoTs are skipped. Score with
+CoT's generation. Pass --run_dir to resume: finished CoTs are skipped. Several generators can share
+one --run_dir with --claim (helpers usually with --reverse). Score with
 utils.heuristic.ta_score; analyse with utils.heuristic.ta_analyse.
 
 uv run -m utils.heuristic.ta_resample --model_name deepseek-ai/DeepSeek-R1-Distill-Llama-8B --prompts 806,963,1073
@@ -73,6 +74,11 @@ def main():
     parser.add_argument('--top_p', type=float, default=1.0,
                         help='1.0 as in the baseline and quadrant generation (Thought Anchors used 0.95)')
     parser.add_argument('--max_new_tokens', type=int, default=16384)
+    parser.add_argument('--reverse', action='store_true', help='Generate the remaining CoTs last-first (helper processes)')
+    parser.add_argument('--claim', action='store_true',
+                        help='Share --run_dir with other generators: claim each CoT with an exclusive .claim file just '
+                             'before generating it, skip CoTs that are saved or claimed. Delete stale .claim files '
+                             'left by a killed process before resuming.')
     parser.add_argument('--max_model_len', type=int, default=32768)
     parser.add_argument('--max_attempts', type=int, default=10)
     parser.add_argument('--points_json', default=None,
@@ -122,6 +128,8 @@ def main():
 
     todo = [(p, label, c) for p in prompts for label, c in selection[p].items()
             if not os.path.exists(os.path.join(run_dir, f'rollouts_prompt{p}_cot{c}.csv'))]
+    if args.reverse:
+        todo = todo[::-1]
     print(f'{len(todo)} CoTs to generate in {run_dir}')
     if not todo:
         return
@@ -131,6 +139,17 @@ def main():
               enable_prefix_caching=not args.disable_prefix_caching, **qwen35_llm_kwargs(args.model_name))
     tokenizer = llm.get_tokenizer()
     for p, label, c in todo:
+        path = os.path.join(run_dir, f'rollouts_prompt{p}_cot{c}.csv')
+        if args.claim:
+            if os.path.exists(path):
+                continue
+            try:  # O_EXCL: atomic on the shared filesystem, so only one generator takes each CoT
+                fd = os.open(path.removesuffix('.csv') + '.claim', os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                print(f'prompt {p} cot {c}: claimed by another generator, skipping')
+                continue
+            os.write(fd, f'{socket.gethostname()}:{os.getpid()} {datetime.now().isoformat()}\n'.encode())
+            os.close(fd)
         point = points[p]
         formatted = tokenizer.apply_chat_template([{'role': 'user', 'content': point['prompt']}],
                                                   add_generation_prompt=True, tokenize=False)
@@ -166,10 +185,11 @@ def main():
                             'chunk_removed': cot[s:e].strip(),
                             'chunk_resampled': first_chunk(cot_body(text, args.model_name)),
                             'generated_text': text, 'output': answer})
-        path = os.path.join(run_dir, f'rollouts_prompt{p}_cot{c}.csv')
         pd.DataFrame(out).to_csv(path + '.tmp', index=False)
         os.replace(path + '.tmp', path)
         print(f'Saved {len(out)} rollouts to {path}')
+        if args.claim:
+            os.remove(path.removesuffix('.csv') + '.claim')
 
 
 if __name__ == '__main__':
