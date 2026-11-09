@@ -14,6 +14,10 @@ fs: HfFileSystem = HfFileSystem()
 def validate_hf_id(hf_id: str):
     # first validate two parts separeted by /
     assert(len(hf_id.split("/")) == 2), "Hugging Face ID should be in the format 'org_name/model_name'."
+    if os.environ.get("HF_HUB_OFFLINE") == "1":  # offline (e.g. staged cache): the model must be in the local cache
+        from huggingface_hub import try_to_load_from_cache
+        assert isinstance(try_to_load_from_cache(hf_id, "config.json"), str), f"'{hf_id}' not in the local HF cache."
+        return
     assert fs.exists(hf_id), f"Hugging Face ID '{hf_id}' does not exist on the hub."
 
 def get_model_info(hf_id: str) -> dict:
