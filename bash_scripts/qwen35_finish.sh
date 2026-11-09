@@ -12,6 +12,7 @@ GPU=${GPU:-1}
 log() { echo "[$(date '+%F %T')] $*"; }
 until grep -q "all 30 CoTs scored" logs/qwen35/score_loop.log 2>/dev/null; do sleep 300; done
 URLS=$(paste -sd, /data/math-lasr/shil6499/judge/urls)
+J54=$(grep -m1 htc-g054 /data/math-lasr/shil6499/judge/urls)  # stage 2 outlives htc-g053
 log "TA labelling and analyses (judges $URLS, encoder GPU $GPU)"
 B=logs/thought_anchors/$(basename "$RUN")
 STANCE_JUDGE_URLS=$URLS uv run python -m utils.heuristic.ta_stance --run_dir "$RUN" --threads 512 > "${B}_stance.log" 2>&1 || log "ta_stance FAILED"
@@ -21,6 +22,6 @@ for e in cosine stance; do
     uv run python -m utils.heuristic.ta_plot --run_dir "$RUN" --equivalence $e >> "${B}_analyse_$e.log" 2>&1
 done
 log "TA done: $RUN/analysis"
-log "Stage 2: refusal directions (Sec 5), layers ${LAYERS:=13,15,17,19,21,23,25}, GPU $GPU, judge ${URLS%%,*}"
-CUDA_VISIBLE_DEVICES=$GPU JUDGE_URL=${URLS%%,*} VLLM_TP_SIZE=1 bash bash_scripts/run_pipeline.sh --model_name "$M" \
+log "Stage 2: refusal directions (Sec 5), layers ${LAYERS:=13,15,17,19,21,23,25}, GPU $GPU, judge ${J54:-${URLS%%,*}}"
+CUDA_VISIBLE_DEVICES=$GPU JUDGE_URL=${J54:-${URLS%%,*}} VLLM_TP_SIZE=1 bash bash_scripts/run_pipeline.sh --model_name "$M" \
     --layers "$LAYERS" --start_phase 2 > "$LOG/2_directions.log" 2>&1 && log "Stage 2 done" || log "Stage 2 FAILED (see $LOG/2_directions.log)"
