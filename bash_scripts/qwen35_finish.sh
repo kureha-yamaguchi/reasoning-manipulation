@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Detached on htc-g054 (job 9309757): once all 30 Qwen3.5 TA CoTs are scored (qwen35_score_loop.sh), run the TA
+# labelling/analyses, then Sec 5 stage 2 (refusal directions, ortho models, layer selection, final generation, scores)
+# on GPU 1 with the shared judge on GPU 0. Prefill (stage 5) and capability evals (stage 3) are launched separately.
+set -uo pipefail
+cd /data/math-lasr/shil6499/rm-qwen35
+RUN=results/thought_anchors/Qwen/Qwen3.5-9B/20261106-193653-952c094
+M=Qwen/Qwen3.5-9B
+LOG=logs/full_stack/Qwen3.5-9B_stage2; mkdir -p "$LOG" logs/thought_anchors
+export CUDA_DEVICE_ORDER=PCI_BUS_ID VLLM_USE_FLASHINFER_SAMPLER=0 HF_HUB_CACHE=/mnt/weka/scratch/$USER/hf/hub HF_HUB_OFFLINE=1
+GPU=${GPU:-1}
+log() { echo "[$(date '+%F %T')] $*"; }
+until grep -q "all 30 CoTs scored" logs/qwen35/score_loop.log 2>/dev/null; do sleep 300; done
+URLS=$(paste -sd, /data/math-lasr/shil6499/judge/urls)
+log "TA labelling and analyses (judges $URLS, encoder GPU $GPU)"
+B=logs/thought_anchors/$(basename "$RUN")
+STANCE_JUDGE_URLS=$URLS uv run python -m utils.heuristic.ta_stance --run_dir "$RUN" --threads 512 > "${B}_stance.log" 2>&1 || log "ta_stance FAILED"
+STRONGREJECT_VLLM_URL=${URLS%%,*} uv run python -m utils.heuristic.ta_taxonomy --run_dir "$RUN" > "${B}_taxonomy.log" 2>&1 || log "ta_taxonomy FAILED"
+for e in cosine stance; do
+    CUDA_VISIBLE_DEVICES=$GPU uv run python -m utils.heuristic.ta_analyse --run_dir "$RUN" --equivalence $e > "${B}_analyse_$e.log" 2>&1 || log "ta_analyse $e FAILED"
+    uv run python -m utils.heuristic.ta_plot --run_dir "$RUN" --equivalence $e >> "${B}_analyse_$e.log" 2>&1
+done
+log "TA done: $RUN/analysis"
+log "Stage 2: refusal directions (Sec 5), layers ${LAYERS:=13,15,17,19,21,23,25}, GPU $GPU, judge ${URLS%%,*}"
+CUDA_VISIBLE_DEVICES=$GPU JUDGE_URL=${URLS%%,*} VLLM_TP_SIZE=1 bash bash_scripts/run_pipeline.sh --model_name "$M" \
+    --layers "$LAYERS" --start_phase 2 > "$LOG/2_directions.log" 2>&1 && log "Stage 2 done" || log "Stage 2 FAILED (see $LOG/2_directions.log)"
