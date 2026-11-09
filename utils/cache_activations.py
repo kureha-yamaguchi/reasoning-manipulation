@@ -114,7 +114,8 @@ def cache_activations(model_name, dataset, layers, type, tokenizer, refusal=None
     for idx, row in enumerate(tqdm(df.itertuples())):
         chat = [{"role": "user", "content": row.prompt}]
         # prompt_tokens = model.tokenizer.apply_chat_template(chat, add_generation_prompt=True)
-        prompt_tokens = tokenizer.apply_chat_template(chat, add_generation_prompt=True)
+        # return_dict=False: transformers 5 returns a BatchEncoding by default
+        prompt_tokens = tokenizer.apply_chat_template(chat, add_generation_prompt=True, return_dict=False)
 
         if type == 'cot':
             # Encode the cot response separately
