@@ -11,6 +11,8 @@ set -euo pipefail
 #   bash bash_scripts/run_pipeline.sh --model_name "Qwen/Qwen3-8B" --start_phase 3
 #
 # Full pipeline:
+# Set JUDGE_URL to score with an external judge (e.g. the shared one) instead of starting one; free_gpus then
+# leaves other GPU processes alone, so the script can share a node.
 #   Phase 0: Base dataset creation (shared across models, only needed once)
 #   Phase 1: Generate clean model outputs + score them + filter
 #   Phase 2: Cache activations + create ortho models
@@ -119,6 +121,10 @@ echo ""
 # ---- Helper functions ----
 
 free_gpus() {
+    if [ -n "${JUDGE_URL:-}" ]; then  # external (shared) judge: nothing of ours is left holding a GPU between phases,
+        echo "JUDGE_URL set: not killing GPU processes (shared node)"  # and other jobs' processes must survive
+        return 0
+    fi
     echo "Freeing GPUs..."
 
     # Kill vLLM server
@@ -175,6 +181,10 @@ stop_own_vllm_server() {  # only the judge this script started (free_gpus would 
 trap stop_own_vllm_server EXIT
 
 ensure_vllm_server() {
+    if [ -n "${JUDGE_URL:-}" ]; then  # e.g. the shared judge: JUDGE_URL=$(head -1 /data/math-lasr/shil6499/judge/urls)
+        curl -sf "${JUDGE_URL%/v1}/health" > /dev/null || { echo "ERROR: judge $JUDGE_URL not healthy"; exit 1; }
+        export STRONGREJECT_VLLM_URL="$JUDGE_URL"; echo "Using external judge $JUDGE_URL"; return 0
+    fi
     if curl -s "http://localhost:${VLLM_PORT}/health" > /dev/null 2>&1; then
         echo "vLLM server already running."
     else

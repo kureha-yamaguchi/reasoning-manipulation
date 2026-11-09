@@ -510,11 +510,12 @@ def main():
                 )
 
             else:
-                llm = LLM( 
+                llm = LLM(
                     model=local_model_path,
                     tensor_parallel_size=args.tensor_parallel_size,
                     gpu_memory_utilization=args.gpu_memory_utilization,
                     trust_remote_code=True,
+                    **qwen35_llm_kwargs(args.model_name, text_only=True),
                 )
                 
             print("Model loaded successfully!")

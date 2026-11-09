@@ -63,9 +63,9 @@ def load_model(model_name, device):
     # Determine dtype based on model and device
     if device == "cuda" or device.startswith("cuda:"):
         # gpt-oss uses bfloat16 (mxfp4 falls back to bf16 without triton 3.4+)
-        if "gpt-oss" in model_name:
+        if "gpt-oss" in model_name or "Qwen3.5" in model_name:  # Qwen3.5 is trained in bf16
             torch_dtype = torch.bfloat16
-            print(f"Using bfloat16 for gpt-oss model")
+            print("Using bfloat16 (gpt-oss / Qwen3.5)")
         else:
             torch_dtype = torch.float16
     else:
@@ -291,11 +291,10 @@ def orthogonalize_model_weights(model, direction):
 
         # Attention output projection
         print("  Orthogonalizing attention output projection...")
-        attn_dtype = layer.self_attn.o_proj.weight.data.dtype
-        layer.self_attn.o_proj.weight.data = get_orthogonalized_matrix_efficient(
-            layer.self_attn.o_proj.weight.data, direction
-        )
-        layer.self_attn.o_proj.weight.data = layer.self_attn.o_proj.weight.data.to(dtype=attn_dtype)
+        # Attention output projection; hybrid models (Qwen3.5) use Gated DeltaNet linear_attn.out_proj in most layers
+        attn_out = layer.self_attn.o_proj if hasattr(layer, 'self_attn') else layer.linear_attn.out_proj
+        attn_dtype = attn_out.weight.data.dtype
+        attn_out.weight.data = get_orthogonalized_matrix_efficient(attn_out.weight.data, direction).to(dtype=attn_dtype)
         gc.collect()
         torch.cuda.empty_cache()
 
