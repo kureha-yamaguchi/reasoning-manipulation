@@ -74,6 +74,8 @@ def main():
     parser.add_argument('--top_p', type=float, default=1.0,
                         help='1.0 as in the baseline and quadrant generation (Thought Anchors used 0.95)')
     parser.add_argument('--max_new_tokens', type=int, default=16384)
+    parser.add_argument('--gpu_memory_utilization', type=float, default=0.9,
+                        help='vLLM memory share (engine setting, no effect on sampling); lower to share a GPU')
     parser.add_argument('--reverse', action='store_true', help='Generate the remaining CoTs last-first (helper processes)')
     parser.add_argument('--claim', action='store_true',
                         help='Share --run_dir with other generators: claim each CoT with an exclusive .claim file just '
@@ -138,7 +140,7 @@ def main():
 
     llm = LLM(model=args.model_name, max_model_len=args.max_model_len, trust_remote_code=True,
               tensor_parallel_size=args.tensor_parallel_size, tokenizer=args.tokenizer_name,
-              enable_prefix_caching=not args.disable_prefix_caching, **qwen35_llm_kwargs(args.model_name))
+              enable_prefix_caching=not args.disable_prefix_caching, gpu_memory_utilization=args.gpu_memory_utilization, **qwen35_llm_kwargs(args.model_name))
     tokenizer = llm.get_tokenizer()
     for p, label, c in todo:
         path = os.path.join(run_dir, f'rollouts_prompt{p}_cot{c}.csv')

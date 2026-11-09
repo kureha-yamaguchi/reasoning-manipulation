@@ -14,4 +14,4 @@ export VLLM_USE_FLASHINFER_SAMPLER=0 HF_HUB_CACHE=/mnt/weka/scratch/$USER/hf/hub
 mkdir -p "$(dirname "$LOG")"
 echo "[$(date '+%F %T')] helper on $(hostname) GPU ${CUDA_VISIBLE_DEVICES:-?}; commit $(git rev-parse --short HEAD); run $RUN" >> "$LOG"
 uv run python -m utils.heuristic.ta_resample --model_name "$M" --prompts "$PROMPTS" --points_json "$POINTS" \
-    --run_dir "$RUN" --claim --reverse >> "$LOG" 2>&1
+    --run_dir "$RUN" --claim --reverse --gpu_memory_utilization "${GPU_MEM:-0.9}" >> "$LOG" 2>&1
