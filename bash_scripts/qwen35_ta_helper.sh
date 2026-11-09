@@ -8,7 +8,8 @@ set -euo pipefail
 RUN=$1; LOG=$2
 M=Qwen/Qwen3.5-9B
 POINTS=results/$M/dataset/pooled/points.json
-PROMPTS=$(jq -r '.ta_prompts_seed0_15 | map(tostring) | join(",")' "$POINTS")
+# original 15 (keeps the seeded CoT selection) + spare 1548 appended; 988 is dropped via permanent .claim files
+PROMPTS=$(jq -r '(.ta_prompts_seed0_15 + [1548]) | map(tostring) | join(",")' "$POINTS")
 export VLLM_USE_FLASHINFER_SAMPLER=0 HF_HUB_CACHE=/mnt/weka/scratch/$USER/hf/hub HF_HUB_OFFLINE=1
 mkdir -p "$(dirname "$LOG")"
 echo "[$(date '+%F %T')] helper on $(hostname) GPU ${CUDA_VISIBLE_DEVICES:-?}; commit $(git rev-parse --short HEAD); run $RUN" >> "$LOG"

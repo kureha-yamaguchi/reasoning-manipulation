@@ -121,8 +121,10 @@ def main():
     if os.path.exists(meta_path):  # resuming: keep the original record, append this launch
         with open(meta_path) as f:
             old = json.load(f)
-        assert old['selection'] == meta['selection'], 'CoT selection differs from the run being resumed'
-        meta = old | {'resumed': old.get('resumed', []) + [meta]}
+        # prompts may be appended (e.g. a spare replacing a dropped prompt); existing selections must not change
+        assert all(meta['selection'].get(p) == s for p, s in old['selection'].items() if p in meta['selection']), \
+            'CoT selection differs from the run being resumed'
+        meta = old | {'selection': old['selection'] | meta['selection'], 'resumed': old.get('resumed', []) + [meta]}
     with open(meta_path, 'w') as f:
         json.dump(meta, f, indent=2)
 
