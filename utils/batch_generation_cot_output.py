@@ -89,7 +89,7 @@ def parse_args():
                         help="Batch size for vLLM inference")
     parser.add_argument("--tensor_parallel_size", type=int, default=None, 
                         help="Number of GPUs for tensor parallelism")
-    parser.add_argument("--gpu_memory_utilization", type=float, default=0.9, 
+    parser.add_argument("--gpu_memory_utilization", type=float, default=float(os.environ.get("GEN_GPU_MEM", 0.9)),  # env override for GPU sharing 
                         help="GPU memory utilization ratio")
     parser.add_argument("--save_intermediate", action="store_true",
                         help="Save intermediate CoT results to separate file")
