@@ -4,7 +4,7 @@
 set -uo pipefail
 cd /data/math-lasr/shil6499/rm-qwen35
 RUN=results/thought_anchors/Qwen/Qwen3.5-9B/20261106-193653-952c094
-export HF_HUB_CACHE=/mnt/weka/scratch/$USER/hf/hub HF_HUB_OFFLINE=1
+export HF_HUB_OFFLINE=1  # default HF_HOME cache: it has the all-MiniLM encoder (the weka cache does not)
 log() { echo "[$(date '+%F %T')] $*"; }
 URLS=${STANCE_URLS:-$(paste -sd, /data/math-lasr/shil6499/judge/urls)}
 B=logs/thought_anchors/$(basename "$RUN")
