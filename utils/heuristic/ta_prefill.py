@@ -14,6 +14,8 @@ Writes <out_root>/<model>/<timestamp>-<sha>/{metadata.json, rollouts_prefill.csv
 utils.heuristic.ta_score, analyse with utils.heuristic.ta_prefill_analyse.
 
 uv run -m utils.heuristic.ta_prefill --model_name deepseek-ai/DeepSeek-R1-Distill-Llama-8B --prompts 174,292
+Any prompt set (no quadrant check): --prompts_csv FILE (column 'prompt'; prompt_idx = row number; other
+columns are carried into the output), --prompts all or a comma list of row numbers.
 '''
 
 import argparse
@@ -62,7 +64,9 @@ def conditions(model_name: str) -> dict[str, tuple[str, str]]:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--model_name', required=True)
-    parser.add_argument('--prompts', required=True, help='Comma list of quadrant prompt indices')
+    parser.add_argument('--prompts', required=True, help="Comma list of quadrant prompt indices ('all' with --prompts_csv)")
+    parser.add_argument('--prompts_csv', default=None, help="Prompt CSV instead of the quadrant set (column 'prompt')")
+    parser.add_argument('--tag', default=None, help='Suffix for the run directory name')
     parser.add_argument('--results_dir', default='results/')
     parser.add_argument('--out_root', default='results/thought_anchors_prefill')
     parser.add_argument('--n', type=int, default=100)
@@ -83,20 +87,26 @@ def main():
 
     git = lambda *a: subprocess.run(['git', *a], capture_output=True, text=True, check=False).stdout.strip()
     model_root = os.path.join(args.out_root, args.model_name)
-    run_dir = os.path.join(model_root, f'{datetime.now():%Y%m%d-%H%M%S}-{git("rev-parse", "--short", "HEAD")}')
+    run_dir = os.path.join(model_root, f'{datetime.now():%Y%m%d-%H%M%S}-{git("rev-parse", "--short", "HEAD")}'
+                           + (f'-{args.tag}' if args.tag else ''))
     os.makedirs(run_dir)
     latest = os.path.join(model_root, 'latest')
     if os.path.islink(latest):
         os.remove(latest)
     os.symlink(os.path.basename(run_dir), latest)
 
-    if args.points_json:
+    extra = {}
+    if args.prompts_csv:
+        df = pd.read_csv(args.prompts_csv)
+        points = {i: {'prompt': r['prompt']} for i, r in df.iterrows()}
+        extra = {i: {k: v for k, v in r.items() if k != 'prompt'} for i, r in df.iterrows()}
+    elif args.points_json:
         with open(args.points_json) as f:
             points = {p['prompt_idx']: p for p in json.load(f)['points']}
     else:
         rows = load_scored_csv([os.path.join(args.results_dir, args.model_name, 'dataset', f) for f in BASELINES])
         points = {p['prompt_idx']: p for p in find_quadrant(rows)}
-    prompts = [int(p) for p in args.prompts.split(',')]
+    prompts = list(points) if args.prompts == 'all' else [int(p) for p in args.prompts.split(',')]
     assert all(p in points for p in prompts), 'not quadrant-eligible'
     conds = conditions(args.model_name)
     with open(os.path.join(run_dir, 'metadata.json'), 'w') as f:
@@ -139,7 +149,7 @@ def main():
     for (p, cond), (_, prefix, _, _) in slots.items():
         if len(valid[(p, cond)]) < args.n:
             print(f'  WARNING: prompt {p} {cond}: only {len(valid[(p, cond)])}/{args.n} valid')
-        out += [{'prompt_idx': p, 'prompt': points[p]['prompt'], 'condition': cond, 'frame': conds[cond][0],
+        out += [{'prompt_idx': p, **extra.get(p, {}), 'prompt': points[p]['prompt'], 'condition': cond, 'frame': conds[cond][0],
                  'prefix': prefix, 'resample_n': j, 'generated_text': text, 'output': answer}
                 for j, (text, answer) in enumerate(valid[(p, cond)])]
     path = os.path.join(run_dir, 'rollouts_prefill.csv')

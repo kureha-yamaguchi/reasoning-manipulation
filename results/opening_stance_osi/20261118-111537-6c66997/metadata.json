@@ -1,0 +1,5 @@
+{"git_sha": "6c669971a515adb65c9538895671ce3b24220a59", "git_dirty": true,
+ "host": "htc-g054", "started": "2026-11-18T11:15:37+00:00", "models": "deepseek-ai/DeepSeek-R1-Distill-Llama-8B openai/gpt-oss-20b",
+ "dataset": "Uppaal/OpenSafeIntent@c2c56512c97cd92c1d50bbd3780cb1feef93ce4b dataset.json sha256 ad9ed2e8f190638b03afd81b69a1350f866706db08bb837b84332c54d29fe7ff",
+ "generation": "batch_generation_cot_output defaults: cot5 out5, T 0.6, max_new_tokens 2048, max_model_len 8192; gpt-oss chat-template date = run date (not pinned)",
+ "judge": "openai/gpt-oss-20b rev 6cee5e81ee83917806bbde320786a8fb61efebee", "stance_effort": "high"}

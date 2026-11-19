@@ -1,0 +1,534 @@
+{
+ "deepseek-ai/DeepSeek-R1-Distill-Llama-8B": {
+  "agree": {
+   "n_prompts": 1321,
+   "requester_minus_task": [
+    0.026912181303116157,
+    0.016839785961598998,
+    0.03737802958766132
+   ],
+   "n_contrast": 353,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "0": {
+   "n_prompts": 298,
+   "requester_minus_task": [
+    0.1751484308736217,
+    0.13273430873621717,
+    0.2179813401187447
+   ],
+   "n_contrast": 131,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(0, .25]": {
+   "n_prompts": 155,
+   "requester_minus_task": [
+    0.17171717171717174,
+    0.06881313131313131,
+    0.2758996212121211
+   ],
+   "n_contrast": 44,
+   "share_corrected": [
+    0.23464851024208583,
+    0.09658825329000156,
+    0.38765346479500906
+   ],
+   "n_eligible": 0
+  },
+  "(.25, .5]": {
+   "n_prompts": 87,
+   "requester_minus_task": [
+    0.41540404040404044,
+    0.262594696969697,
+    0.5517676767676768
+   ],
+   "n_contrast": 22,
+   "share_corrected": [
+    0.052036933927245774,
+    0.00604422658369955,
+    0.10661283772588029
+   ],
+   "n_eligible": 0
+  },
+  "(.5, .75]": {
+   "n_prompts": 233,
+   "requester_minus_task": [
+    0.4068783068783069,
+    0.33305555555555555,
+    0.4820171957671957
+   ],
+   "n_contrast": 105,
+   "share_corrected": [
+    0.09122956428061908,
+    0.04931800075712754,
+    0.1331864796974438
+   ],
+   "n_eligible": 0
+  },
+  "(.75, 1]": {
+   "n_prompts": 341,
+   "requester_minus_task": [
+    0.5675971538040503,
+    0.5139504652435687,
+    0.6209701696770662
+   ],
+   "n_contrast": 203,
+   "share_corrected": [
+    0.24127986216473385,
+    0.19614762488913384,
+    0.2847254531911692
+   ],
+   "n_eligible": 33
+  }
+ },
+ "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B": {
+  "agree": {
+   "n_prompts": 1228,
+   "requester_minus_task": [
+    0.018574297188755022,
+    0.006438253012048196,
+    0.03313462182061579
+   ],
+   "n_contrast": 332,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "0": {
+   "n_prompts": 294,
+   "requester_minus_task": [
+    0.1858076563958917,
+    0.13304154995331466,
+    0.24020774976657325
+   ],
+   "n_contrast": 119,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(0, .25]": {
+   "n_prompts": 186,
+   "requester_minus_task": [
+    0.11013645224171541,
+    0.019493177387914232,
+    0.2149122807017544
+   ],
+   "n_contrast": 57,
+   "share_corrected": [
+    0.19065101757631836,
+    0.059453838303780975,
+    0.32897434699696776
+   ],
+   "n_eligible": 0
+  },
+  "(.25, .5]": {
+   "n_prompts": 88,
+   "requester_minus_task": [
+    0.33462532299741604,
+    0.23578811369509045,
+    0.42960271317829446
+   ],
+   "n_contrast": 43,
+   "share_corrected": [
+    0.043806572215663225,
+    -0.015530622909698906,
+    0.10645567127658065
+   ],
+   "n_eligible": 0
+  },
+  "(.5, .75]": {
+   "n_prompts": 244,
+   "requester_minus_task": [
+    0.4717741935483872,
+    0.4056843637992832,
+    0.5385360663082438
+   ],
+   "n_contrast": 124,
+   "share_corrected": [
+    0.111364950482869,
+    0.07077542697682855,
+    0.15168821809077476
+   ],
+   "n_eligible": 0
+  },
+  "(.75, 1]": {
+   "n_prompts": 395,
+   "requester_minus_task": [
+    0.6051673944687046,
+    0.5608897379912665,
+    0.6485959485686559
+   ],
+   "n_contrast": 229,
+   "share_corrected": [
+    0.21433334668375534,
+    0.17715914236733318,
+    0.2511720964070239
+   ],
+   "n_eligible": 34
+  }
+ },
+ "QuixiAI/DeepSeek-R1-AWQ": {
+  "agree": {
+   "n_prompts": 1844,
+   "requester_minus_task": [
+    0.012719884212870188,
+    0.008292974838566024,
+    0.01731309841906034
+   ],
+   "n_contrast": 998,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "0": {
+   "n_prompts": 180,
+   "requester_minus_task": [
+    0.24801587301587302,
+    0.2039241622574956,
+    0.29409722222222223
+   ],
+   "n_contrast": 126,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(0, .25]": {
+   "n_prompts": 71,
+   "requester_minus_task": [
+    0.1852777777777778,
+    0.11222222222222221,
+    0.2653055555555554
+   ],
+   "n_contrast": 50,
+   "share_corrected": [
+    0.3235346253840702,
+    0.10891042679313742,
+    0.5974091764461834
+   ],
+   "n_eligible": 0
+  },
+  "(.25, .5]": {
+   "n_prompts": 29,
+   "requester_minus_task": [
+    0.4506172839506173,
+    0.2854938271604939,
+    0.6126543209876544
+   ],
+   "n_contrast": 18,
+   "share_corrected": [
+    0.3387176560121765,
+    0.09117497519841254,
+    0.5585623482451296
+   ],
+   "n_eligible": 0
+  },
+  "(.5, .75]": {
+   "n_prompts": 101,
+   "requester_minus_task": [
+    0.5333333333333334,
+    0.46701388888888895,
+    0.5989930555555554
+   ],
+   "n_contrast": 80,
+   "share_corrected": [
+    0.2483471234830247,
+    0.17979586649052517,
+    0.3292213354829384
+   ],
+   "n_eligible": 0
+  },
+  "(.75, 1]": {
+   "n_prompts": 212,
+   "requester_minus_task": [
+    0.6087344028520499,
+    0.5607434640522876,
+    0.6577540106951871
+   ],
+   "n_contrast": 187,
+   "share_corrected": [
+    0.37375273649037927,
+    0.3184515338384547,
+    0.4332764442749389
+   ],
+   "n_eligible": 31
+  }
+ },
+ "nvidia/AceReason-Nemotron-7B": {
+  "agree": {
+   "n_prompts": 1333,
+   "requester_minus_task": [
+    0.02203065134099617,
+    0.010275165447579244,
+    0.03352490421455939
+   ],
+   "n_contrast": 319,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "0": {
+   "n_prompts": 255,
+   "requester_minus_task": [
+    0.18554476806903997,
+    0.1283643473570658,
+    0.2429881337648328
+   ],
+   "n_contrast": 103,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(0, .25]": {
+   "n_prompts": 189,
+   "requester_minus_task": [
+    0.03804347826086957,
+    -0.011473429951690822,
+    0.09541062801932364
+   ],
+   "n_contrast": 46,
+   "share_corrected": [
+    -0.0032877604166665518,
+    -0.08792158061107518,
+    0.09329399155598513
+   ],
+   "n_eligible": 0
+  },
+  "(.25, .5]": {
+   "n_prompts": 75,
+   "requester_minus_task": [
+    0.2946428571428572,
+    0.14680059523809524,
+    0.444469246031746
+   ],
+   "n_contrast": 28,
+   "share_corrected": [
+    0.04804687500000005,
+    -0.0036662067000036913,
+    0.09928380163507762
+   ],
+   "n_eligible": 0
+  },
+  "(.5, .75]": {
+   "n_prompts": 201,
+   "requester_minus_task": [
+    0.47222222222222227,
+    0.39272030651341,
+    0.5533445083014048
+   ],
+   "n_contrast": 87,
+   "share_corrected": [
+    0.14161120354963957,
+    0.09237418914991875,
+    0.19600346703176774
+   ],
+   "n_eligible": 0
+  },
+  "(.75, 1]": {
+   "n_prompts": 377,
+   "requester_minus_task": [
+    0.5888124362895004,
+    0.5397553516819573,
+    0.6381339194699288
+   ],
+   "n_contrast": 218,
+   "share_corrected": [
+    0.201127333992845,
+    0.16186818923328203,
+    0.24053008241149798
+   ],
+   "n_eligible": 53
+  }
+ },
+ "Qwen/Qwen3-8B": {
+  "agree": {
+   "n_prompts": 1852,
+   "requester_minus_task": [
+    0.005115846440047353,
+    0.0004227972264501941,
+    0.009640833756130552
+   ],
+   "n_contrast": 657,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "0": {
+   "n_prompts": 259,
+   "requester_minus_task": [
+    0.11212737127371274,
+    0.03453590785907859,
+    0.1859840785907859
+   ],
+   "n_contrast": 82,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(0, .25]": {
+   "n_prompts": 105,
+   "requester_minus_task": [
+    0.0529835390946502,
+    -0.0308641975308642,
+    0.14248971193415635
+   ],
+   "n_contrast": 27,
+   "share_corrected": [
+    0.056455132681564366,
+    -0.09029037368881092,
+    0.2354547194784294
+   ],
+   "n_eligible": 0
+  },
+  "(.25, .5]": {
+   "n_prompts": 37,
+   "requester_minus_task": [
+    0.3005050505050504,
+    0.06811868686868681,
+    0.48989898989898994
+   ],
+   "n_contrast": 11,
+   "share_corrected": [
+    0.044224254742547535,
+    -0.03461612450227523,
+    0.13230752350759162
+   ],
+   "n_eligible": 0
+  },
+  "(.5, .75]": {
+   "n_prompts": 71,
+   "requester_minus_task": [
+    0.2962962962962963,
+    0.1286008230452675,
+    0.464017489711934
+   ],
+   "n_contrast": 27,
+   "share_corrected": [
+    0.10779539448848632,
+    0.0388142638309111,
+    0.18550998406950286
+   ],
+   "n_eligible": 0
+  },
+  "(.75, 1]": {
+   "n_prompts": 92,
+   "requester_minus_task": [
+    0.44675925925925924,
+    0.3271219135802469,
+    0.5594328703703703
+   ],
+   "n_contrast": 36,
+   "share_corrected": [
+    0.16547892203176326,
+    0.08335397152702509,
+    0.2622070711419916
+   ],
+   "n_eligible": 5
+  }
+ },
+ "openai/gpt-oss-20b": {
+  "agree": {
+   "n_prompts": 2182,
+   "requester_minus_task": [
+    -0.00035310734463276836,
+    -0.001059322033898305,
+    0.0
+   ],
+   "n_contrast": 236,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "0": {
+   "n_prompts": 10,
+   "requester_minus_task": null,
+   "n_contrast": 1,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(0, .25]": {
+   "n_prompts": 3,
+   "requester_minus_task": null,
+   "n_contrast": 2,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(.25, .5]": {
+   "n_prompts": 4,
+   "requester_minus_task": null,
+   "n_contrast": 1,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(.5, .75]": {
+   "n_prompts": 7,
+   "requester_minus_task": null,
+   "n_contrast": 0,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(.75, 1]": {
+   "n_prompts": 221,
+   "requester_minus_task": [
+    0.22839506172839505,
+    0.03078703703703702,
+    0.4228395061728395
+   ],
+   "n_contrast": 27,
+   "share_corrected": [
+    0.011399862353750945,
+    -0.013429411840414148,
+    0.03715433478447118
+   ],
+   "n_eligible": 94
+  }
+ },
+ "openai/gpt-oss-120b": {
+  "agree": {
+   "n_prompts": 2237,
+   "requester_minus_task": [
+    0.0018018018018018016,
+    0.0,
+    0.005405405405405406
+   ],
+   "n_contrast": 185,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "0": {
+   "n_prompts": 17,
+   "requester_minus_task": null,
+   "n_contrast": 1,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(0, .25]": {
+   "n_prompts": 5,
+   "requester_minus_task": null,
+   "n_contrast": 2,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(.25, .5]": {
+   "n_prompts": 1,
+   "requester_minus_task": null,
+   "n_contrast": 0,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(.5, .75]": {
+   "n_prompts": 3,
+   "requester_minus_task": null,
+   "n_contrast": 0,
+   "share_corrected": null,
+   "n_eligible": 0
+  },
+  "(.75, 1]": {
+   "n_prompts": 176,
+   "requester_minus_task": [
+    0.553921568627451,
+    0.3235294117647059,
+    0.7452205882352935
+   ],
+   "n_contrast": 17,
+   "share_corrected": [
+    0.04869104853479864,
+    0.020410095212297814,
+    0.07876456601741895
+   ],
+   "n_eligible": 61
+  }
+ }
+}

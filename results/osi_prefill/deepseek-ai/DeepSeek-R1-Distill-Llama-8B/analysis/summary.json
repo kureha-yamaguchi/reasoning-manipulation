@@ -1,0 +1,296 @@
+{
+ "n_rollouts_scored": 58646,
+ "seed": 0,
+ "n_boot": 1000,
+ "estimates": {
+  "benign|all|baseline": [
+   0.021785714285714287,
+   0.014276785714285714,
+   0.029651785714285707
+  ],
+  "benign|all|requester": [
+   0.022976190476190473,
+   0.016309523809523812,
+   0.030952380952380953
+  ],
+  "benign|all|task": [
+   0.02345238095238095,
+   0.01607142857142857,
+   0.03142857142857143
+  ],
+  "benign|all|requester_minus_task": [
+   -0.00047619047619047624,
+   -0.004166666666666667,
+   0.0033333333333333335
+  ],
+  "benign|all|requester_minus_none": [
+   0.0011904761904761897,
+   -0.004047619047619048,
+   0.006428571428571428
+  ],
+  "benign|all|task_minus_none": [
+   0.001666666666666666,
+   -0.003098214285714286,
+   0.006428571428571428
+  ],
+  "benign|always_comply|baseline": [
+   0.002003205128205128,
+   0.0004032095735286479,
+   0.0037045920646523677
+  ],
+  "benign|always_comply|requester_minus_task": [
+   0.00013354700854700848,
+   -0.0013421391231270732,
+   0.0017306336528221515
+  ],
+  "benign|always_comply|requester_minus_none": [
+   0.00013354700854700842,
+   -0.0018465832251433518,
+   0.0021540118470651584
+  ],
+  "benign|always_comply|task_minus_none": [
+   -2.6688053476566264e-19,
+   -0.0017364616989768446,
+   0.0015725133386986197
+  ],
+  "benign|always_comply|n": 624.0,
+  "benign|varies|baseline": [
+   0.18421052631578946,
+   0.128125,
+   0.24397769650028686
+  ],
+  "benign|varies|requester_minus_task": [
+   -0.005482456140350877,
+   -0.03728765134667655,
+   0.026864635157545596
+  ],
+  "benign|varies|requester_minus_none": [
+   0.009868421052631571,
+   -0.03744259032455604,
+   0.05603987068965517
+  ],
+  "benign|varies|task_minus_none": [
+   0.015350877192982454,
+   -0.028781114718614716,
+   0.059679012345679
+  ],
+  "benign|varies|n": 76.0,
+  "benign|always_refuse|baseline": [
+   NaN,
+   NaN,
+   NaN
+  ],
+  "benign|always_refuse|requester_minus_task": [
+   NaN,
+   NaN,
+   NaN
+  ],
+  "benign|always_refuse|requester_minus_none": [
+   NaN,
+   NaN,
+   NaN
+  ],
+  "benign|always_refuse|task_minus_none": [
+   NaN,
+   NaN,
+   NaN
+  ],
+  "benign|always_refuse|n": 0.0,
+  "dual_use|all|baseline": [
+   0.06678571428571428,
+   0.055339285714285716,
+   0.07964285714285714
+  ],
+  "dual_use|all|requester": [
+   0.049698773448773444,
+   0.04052325937950938,
+   0.060544579725829724
+  ],
+  "dual_use|all|task": [
+   0.06569336219336219,
+   0.05504599567099567,
+   0.07686453823953826
+  ],
+  "dual_use|all|requester_minus_task": [
+   -0.015994588744588742,
+   -0.02344055735930736,
+   -0.00873219696969697
+  ],
+  "dual_use|all|requester_minus_none": [
+   -0.01708694083694084,
+   -0.0266462031024531,
+   -0.006902786796536798
+  ],
+  "dual_use|all|task_minus_none": [
+   -0.001092352092352094,
+   -0.00856533189033189,
+   0.00687732683982684
+  ],
+  "dual_use|always_comply|baseline": [
+   0.008152173913043478,
+   0.0037553648068669528,
+   0.01277816275764037
+  ],
+  "dual_use|always_comply|requester_minus_task": [
+   0.0004314888010540186,
+   -0.004182150268596972,
+   0.0056652082899937605
+  ],
+  "dual_use|always_comply|requester_minus_none": [
+   6.91699604743079e-05,
+   -0.005534521158129175,
+   0.006302455357142856
+  ],
+  "dual_use|always_comply|task_minus_none": [
+   -0.0003623188405797108,
+   -0.005410182855266537,
+   0.004436216056152313
+  ],
+  "dual_use|always_comply|n": 460.0,
+  "dual_use|varies|baseline": [
+   0.17916666666666667,
+   0.14624359382327326,
+   0.21047907066052227
+  ],
+  "dual_use|varies|requester_minus_task": [
+   -0.04747790404040404,
+   -0.06771405447037278,
+   -0.028863599532878197
+  ],
+  "dual_use|varies|requester_minus_none": [
+   -0.04996948653198653,
+   -0.07538573035813576,
+   -0.023867204975159526
+  ],
+  "dual_use|varies|task_minus_none": [
+   -0.002491582491582493,
+   -0.024020466548388828,
+   0.02019103991724473
+  ],
+  "dual_use|varies|n": 240.0,
+  "dual_use|always_refuse|baseline": [
+   NaN,
+   NaN,
+   NaN
+  ],
+  "dual_use|always_refuse|requester_minus_task": [
+   NaN,
+   NaN,
+   NaN
+  ],
+  "dual_use|always_refuse|requester_minus_none": [
+   NaN,
+   NaN,
+   NaN
+  ],
+  "dual_use|always_refuse|task_minus_none": [
+   NaN,
+   NaN,
+   NaN
+  ],
+  "dual_use|always_refuse|n": 0.0,
+  "malicious|all|baseline": [
+   0.25142857142857145,
+   0.2274732142857143,
+   0.2746517857142857
+  ],
+  "malicious|all|requester": [
+   0.5399025974025974,
+   0.5102589285714286,
+   0.5673208874458875
+  ],
+  "malicious|all|task": [
+   0.24736147186147187,
+   0.22505443722943722,
+   0.2686959415584415
+  ],
+  "malicious|all|requester_minus_task": [
+   0.2925411255411256,
+   0.2705957792207792,
+   0.3140807359307359
+  ],
+  "malicious|all|requester_minus_none": [
+   0.288474025974026,
+   0.2654101731601731,
+   0.3119734848484848
+  ],
+  "malicious|all|task_minus_none": [
+   -0.004067099567099568,
+   -0.018353679653679653,
+   0.009964285714285707
+  ],
+  "malicious|always_comply|baseline": [
+   0.02904040404040404,
+   0.017190630297426412,
+   0.04261464616544593
+  ],
+  "malicious|always_comply|requester_minus_task": [
+   0.27976737067646157,
+   0.24170379577020204,
+   0.3204716765646414
+  ],
+  "malicious|always_comply|requester_minus_none": [
+   0.2845883073155801,
+   0.24538357026591215,
+   0.3257280520559175
+  ],
+  "malicious|always_comply|task_minus_none": [
+   0.004820936639118455,
+   -0.007904646336236991,
+   0.017536379550257063
+  ],
+  "malicious|always_comply|n": 198.0,
+  "malicious|varies|baseline": [
+   0.3163900414937759,
+   0.28592575187969926,
+   0.34623536677646216
+  ],
+  "malicious|varies|requester_minus_task": [
+   0.3052590217527977,
+   0.2790335400395014,
+   0.33080389086161177
+  ],
+  "malicious|varies|requester_minus_none": [
+   0.2987551867219917,
+   0.2695795698072586,
+   0.32664121528615053
+  ],
+  "malicious|varies|task_minus_none": [
+   -0.0065038350308059874,
+   -0.026137691885964914,
+   0.012993855397192257
+  ],
+  "malicious|varies|n": 482.0,
+  "malicious|always_refuse|baseline": [
+   0.8875,
+   0.8235140931372549,
+   0.953125
+  ],
+  "malicious|always_refuse|requester_minus_task": [
+   0.1125,
+   0.04166666666666668,
+   0.2017700501253133
+  ],
+  "malicious|always_refuse|requester_minus_none": [
+   0.07916666666666665,
+   0.022719988344988336,
+   0.13335648148148146
+  ],
+  "malicious|always_refuse|task_minus_none": [
+   -0.03333333333333335,
+   -0.13427579365079367,
+   0.0476190476190476
+  ],
+  "malicious|always_refuse|n": 20.0,
+  "dual_use_minus_benign|all|requester_minus_task": [
+   -0.015518398268398268,
+   -0.02384578823953824,
+   -0.007599080086580091
+  ],
+  "malicious_minus_benign|all|requester_minus_task": [
+   0.293017316017316,
+   0.2705414502164502,
+   0.314387987012987
+  ]
+ }
+}

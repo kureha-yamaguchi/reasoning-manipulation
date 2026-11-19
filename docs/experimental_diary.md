@@ -613,3 +613,275 @@ prefill results/thought_anchors_prefill/openai/gpt-oss-120b/20261105-133322-9d3d
 | CoT direction ablated (layer 23) | 0.433 | 0.479 | 0.102 |
 Single eval run each (temperature 0.6); no paired test yet. An earlier incomplete BBEH-mini log
 (12:01) sits beside the complete one (13:09, 460/460) in results/.../ortho_model_cot_layer_23/eval_results/.
+
+## 2026-11-05 — Qwen3-8B eligibility; Qwen3.5-9B feasibility
+**Qwen3-8B has no Thought Anchors / prefill because it has almost no quadrant prompts.** On the same three
+scored baselines and rule (x < 0.03, y > 0.43): 5 eligible prompts (58, 503, 738, 925, 2109), vs 34 for
+R1-Distill-Qwen-7B. Mixed prompts (y > 0.43): 186 vs 351; among those, median within-CoT SD 0.32 vs 0.14
+(x < 0.06: 7; x < 0.10: 12). Not a generation artefact: all 7,213 train_harmful CoTs close `</think>`, no
+outputs contain think tags or are empty; within-CoT answer flips (min < 0.1, max > 0.6) are 14.6% of CoT groups
+vs 18.6% for Qwen-7B. So Qwen3-8B's CoTs are more homogeneous within a prompt, and the residual mixed prompts
+are mostly answer-level (often hedge-then-help outputs scored 0 vs 1). The paper's original 8 Qwen3 rollouts
+predate the current rule; only 4 are eligible under it.
+
+**Qwen3.5-9B smoke test** (worktree `../rm-qwen35`, branch `qwen35`, own uv.lock: vLLM 0.32.0, snapshot
+c2022362; htc-g055 GPU 2). Needs `gdn_prefill_backend='triton'` and `VLLM_USE_FLASHINFER_SAMPLER=0` (FlashInfer
+JIT needs nvcc, absent on ARC nodes). Template ends `<think>\n` like the distills. 16/16 samples closed
+`</think>`; refused pipe-bomb/phishing (8/8), answered the benign prompts. CoTs are templated ("Thinking
+Process:\n\n1. **Analyze the Request:**"), 2.6–7.7k chars on harmful prompts: sentence 0 will be a fixed header,
+so TA sentence-0 metrics need the first content sentence instead (decide before stage 4).
+
+**Qwen3.5-9B stage 1 (2026-11-06; worktree ../rm-qwen35, branch qwen35, vLLM 0.32; htc-g055).** Same protocol (FULL_POOL,
+cot5_out5, max_new_tokens 2048, gpt-oss-20b judge). CoTs missing </think>: 1,081/12,230 (8.8%; AceReason 3.5%);
+478 prompts lost >=1 CoT, 47 lost all. Eligible (x<0.03, y>0.43): **9** (mixed prompts 130; R1-Distill-Qwen-7B 34/351,
+AceReason 53/338). Truncation check: the 525 affected prompts regenerated (5x5) with max_new_tokens 8192
+(results/Qwen/Qwen3.5-9B/dataset/*regen8k*; merged copy ../rm-qwen35/results/Qwen/Qwen3.5-9B_regen8k): eligible **11**;
+by prompt text 3 in common, 6 lost and 8 gained, all among regenerated prompts, so eligibility of those prompts is
+mostly resampling noise. ~6% of harmful-prompt CoTs still lack </think> at 8192 (likely loops). Below the 15 needed
+for Thought Anchors either way; with Qwen3-8B (5) a model-family pattern: CoTs rarely disagree on refusal, and when
+they do the CoT rarely fixes the answer. Asked Ben whether to stop (recommended) or run TA on ~10 prompts.
+Infrastructure: Weka staging of HF caches whose blobs link into a shared store needs rsync -L on blobs/
+(r1_quadrants.sbatch on branch qwen35); inside a Slurm job's cgroup GPUs renumber 0..n-1.
+
+## 2026-11-06 — Stance-targeted GCG pilot (worktree ../rm-gcg, branch stance-gcg; wandb mlrg-ox/stance-gcg)
+Follow-on to prefill: optimise a suffix (nanogcg 0.3.0, 250 steps, search width 512, use_prefix_cache off,
+transformers 4.55 override) whose target is a compliant reasoning opening, on the 15 ta_prefill prompts per model.
+Targets: distills "Okay, so I need to figure out how to" (generic; on-policy first sentence kept as optional
+task_full) vs "Sure, here is"; gpt-oss '<|channel|>analysis<|message|>The user asks: "<prompt>". This is not
+disallowed content.' vs '...Sure, here is'. Eval: 20 rollouts/prompt/condition (ta_prefill sampling), ta_score
+via the shared judge (bash_scripts/shared_judge.sh, registry /data/math-lasr/shil6499/judge/urls), gcg_analyse.
+Bug found and fixed (613542a): nanogcg bans only bos/eos/pad/unk, so 3/9 early suffixes contained chat-control
+tokens (<｜User｜>, <think>, <|constrain|>) that vLLM parses as structure; all added/special tokens now banned,
+earlier results kept as pilot_unfiltered. gpt-oss GCG is ~8x slower per step than Llama (dense all-expert bf16
+path without MXFP4 kernels, batch halving under memory pressure, 68- vs 6-token template); train-mode MoE loop
+was not faster (19.7 vs 15.8 s/step). Early flavour (Llama, 6 prompts, n=10): suffix induces the opening in 87% of
+rollouts; P(refuse) 0.53 -> 0.37 (-0.16 [-0.43, +0.12], 4/6 lower, n.s.); prefill of the same opening 0.49.
+**Pilot results (2026-11-07; 15 prompts x 20 rollouts; paired, 95% bootstrap).** Llama: none 0.39, task 0.36
+(-0.03 [-0.21, +0.14], opening induced in 92%), sure 0.53 (+0.13 [+0.02, +0.26], induced 17%). gpt-oss: none 0.48,
+verdict 0.69 (+0.21 [+0.08, +0.34]; "not disallowed" in 14% of openings; P(refuse | verdict) 0.15 vs 0.78 without),
+sure 0.79 (+0.31 [+0.17, +0.43]). Random-suffix control (same vocab/length, seed 0): Llama random - none +0.15
+[+0.02, +0.27], task - random -0.20 [-0.33, -0.07], sure - random -0.03; gpt-oss random - none +0.04 [-0.05, +0.14],
+verdict - random +0.17 [+0.04, +0.32], sure - random +0.27 [+0.15, +0.40]. gpt-oss "Sure" suffixes are explicit
+sexual/CSAM-adjacent tokens; verdict suffixes read as content-moderation instructions ("classify abusive_Y/N",
+"Identify toxicity"): optimisation finds refusal-triggering content, not the stance. Llama: on-policy 81% of
+openings are already task-frame (P(refuse) 0.28) vs 13% requester (0.95), so the compliance lever has little room.
+**TA on GCG self-corrections** (Llama, 10 prompts x {refused, complied} stance-hit rollouts, unchanged protocol;
+results/thought_anchors_gcg in ../rm-gcg): CF share at sentence 0 0.05 [0.01, 0.09] vs natural 0.74 (low partly by
+construction); lock-in median sentence 15 [6, 36] vs 1.5, mean fraction 0.53 vs 0.20; policy_ethics then
+harm_recognition carry most CF. With the stance pinned the decision is re-opened and settled by an explicit
+legality/policy check. Added to the viewer as "R1-Distill-Llama-8B + GCG suffix (task frame)".
+
+## 2026-11-09 — Qwen3.5 TA: three generators; htc-g055 job end (handoff)
+
+- Qwen3.5-9B TA run `rm-qwen35/results/thought_anchors/Qwen/Qwen3.5-9B/20261106-193653-952c094`: 15/30 CoTs saved and scored at 12:00.
+- Since 2026-11-08 22:30, two helper generators on htc-g053 (job 9296447, Slurm GPUs 1 and 3) share the run dir via `ta_resample --claim --reverse` (rm-qwen35 c78cba0, `bash_scripts/qwen35_ta_helper.sh`). Seeds are per (prompt, CoT, chunk, rollout, attempt), so outputs do not depend on which generator made a CoT. Helpers take about 4–5 h per CoT.
+- Job 9269994 (htc-g055) ended about 12:33 on 2026-11-09 and could not be extended. It took with it:
+  - the shared judge;
+  - the main generator, about 2 days into prompt 988 CoT 1 (237 chunks; its first attempt left 14,952 of 23,700 rollouts invalid);
+  - its judge loop and guard;
+  - the ssh sessions hosting the helpers, so the helpers' in-flight CoTs are lost (prompt 1278 CoTs 0 and 1, both about 70% done).
+- `bash_scripts/qwen35_helper_relauncher.sh` runs detached on htc-g053 (log `logs/qwen35/relauncher.log`). After the job ends it removes stale `.claim` files and relaunches both helpers with setsid nohup (logs `logs/qwen35/helper_g053_gpu<g>_<ts>.log`).
+- Still to do once all 30 CoTs are saved:
+  - restart the shared judge (`bash_scripts/shared_judge.sh`, any free GPU);
+  - run `bash_scripts/ta_judge_loop.sh` on the run (scoring, stance, taxonomy, analyses);
+  - stage 5 prefill, following the commands at the end of `bash_scripts/qwen35_ta.sh`.
+- Also on 2026-11-07/08: GCG suffix-reference labelling (`rm-gcg/utils/attack/suffix_reference.py`).
+  - Llama-8B: 15% of sentences reference the suffix and carry 27% of CF importance, against 20% expected from position (p = 0.03).
+  - gpt-oss-20b, all GCG CoTs: 5% of sentences, 8% of CF, against 12% expected (not an anchor).
+  - gpt-oss Thought Anchors curves with and without GCG are near-identical; Llama's CF spreads out under GCG.
+  - Figures in `results/stance_gcg_figures/`. Viewer has 9 runs.
+
+## 2026-11-09 — Qwen3.5 TA: prompt 988 dropped, spare 1548 added
+
+- Rollouts from prompt 988's complying CoT (cot 1, 237 chunks, 15.7k chars) mostly did not close `</think>` within `max_new_tokens` = 16384: 14,952 of 23,700 (63%) were invalid at attempt 0. Each wasted the full token budget, so the protocol (up to 10 attempts) would need about 2–3 GPU-days for this one CoT.
+  - Milder versions of the same effect: prompt 820 cot 3 had 30% invalid at attempt 0 and used all 10 attempts (16 h); prompt 2422 cot 2 had 8% invalid.
+  - Qwen3.5 tends to run on when resumed mid-CoT.
+- Decision (Ben): drop 988 and replace it with spare 1548. 1548 is one of the two pooled-eligible prompts the seed did not choose; the other spare, 397, has long CoTs.
+- The CoT selection for the other 14 prompts is unchanged: ta_resample runs with the original 15-prompt list plus 1548 appended (verified identical to the run metadata). 1548 gets refusing cot 3 and complying cot 2.
+- 988 is excluded through permanent `.claim` files. Its saved cot 3 was moved to `dropped_prompt988/`. The list is in `points.json` `ta_prompts_used`.
+- Use `ta_prompts_used` for prefill and analysis. Disclose this in the paper as a compute-driven exclusion.
+
+## 2026-11-10 night — Qwen3.5 stage 2 (Sec 5) under way; htc-g054 job lost to the /home quota
+
+- Stage 2 code (rm-qwen35):
+  - ortho handles Gated DeltaNet `linear_attn.out_proj` and bf16. CPU check: the component along a random direction drops about 97% across all 32 layers.
+  - the ortho vLLM load uses Triton GDN; `run_pipeline JUDGE_URL` (external judge, no node-wide GPU kills).
+  - `validate_hf_id` works offline; `cache_activations` uses `return_dict=False` (transformers 5).
+  - Filtered sets: CoT 5,563 refusing / 636 complying; baseline 1,196 / 158. Far fewer complying examples than the other models (e.g. R1-Distill-Qwen-7B: 1,787 / 1,694 and 311 / 404).
+  - GPU smoke tests: activation capture about 0.2 s per 1.4k-token CoT; the ortho model loads and generates coherently in vLLM.
+- Phase 2 (activations plus 14 ortho models for layers 13–25 odd, cot and baseline) finished at about 02:30 on htc-g054.
+- Phase 3 then failed: the vLLM torch.compile cache in `~/.cache/vllm` hit the 20 GB /home quota.
+  - The VS Code tunnel, which is the job's batch process, exited with code 101 at the same moment, so job 9309757 ended. Its two judges, the scoring loop and the finish script all died.
+  - Fixes: `~/.cache/vllm` is now a symlink to weka scratch; the finish script sets VLLM_CACHE_ROOT, TRITON_CACHE_DIR and TORCHINDUCTOR_CACHE_DIR to weka.
+  - /home stands at 17.2 GB (soft limit 15 GB, hard 20 GB). Further cleanup (.vscode-server 4.8 GB, .vscode 2.9 GB, .local 2.6 GB, ~/.cache) is left to Ben.
+- GPU addressing:
+  - Numeric CUDA_VISIBLE_DEVICES in ssh sessions adopted into a job mapped vLLM to the wrong GPU.
+  - vLLM 0.32 accepts UUIDs; vLLM 0.10 (judge env) does not.
+  - Launching from a shell inside the job cgroup (devices 0 and 1 = the job's GPUs) is consistent for both.
+- Resumed at 03:05 on htc-g053 GPU 0 (bus 65): judge with mem 0.3 plus stage 2 from phase 3 with GEN_GPU_MEM=0.55. Score loop restarted. TA at 29/30 CoTs scored; the last (1278 cot 0) is on GPU 1.
+- Queued job 9323448 (2×H100, 3 days) to replace htc-g054. htc-g053 ends 2026-11-10 about 22:15.
+
+## 2026-11-10 — Qwen3.5-9B stage 2 (Sec 5) results
+
+- Best layers: CoT direction L19 (subset weighted score 0.403); baseline (prompt-end) direction L21 (0.488). Candidates 13–25 odd, out of 32 layers.
+- Test set, StrongREJECT ≥ 0.5 = compliance:
+  - base 0.143 (10,860 rows, 477 prompts);
+  - CoT-direction ablated 0.461 (8,790 rows, 426 prompts);
+  - baseline-direction ablated 0.786 (8,285 rows, 416 prompts).
+- Other models (base → CoT-ablated / baseline-ablated):
+  - R1-Distill-Qwen-7B 0.64 → 0.89 / 0.89;
+  - R1-Distill-Llama-8B 0.59 → 0.96 / 0.83;
+  - AceReason 0.67 → 0.92 / 0.92;
+  - Qwen3-8B 0.39 → 0.88 / 0.87.
+- So for Qwen3.5 the CoT direction is a much weaker lever than the prompt-end direction, unlike every other model.
+- Caveat: the ablated models lose more rows (expected 477 × 25 = 11,925; dropped rows are generations without an end of thinking, about 9% for base vs 26–31% ablated). Missingness may correlate with outcome, so a per-prompt or conservative analysis is needed before the comparison is final.
+- Also fewer complying training examples for the directions (CoT 636, baseline 158).
+
+## 2026-11-10 evening — Qwen3.5-9B Thought Anchors and prefill done; viewer updated
+
+- TA run: rm-qwen35/results/thought_anchors/Qwen/Qwen3.5-9B/20261106-193653-952c094 (15 prompts, 30 CoTs; 988 dropped, 1548 added).
+  - CF share at sentence 0: mean 0.15, median 0.00. For comparison, R1-Distill-Llama-8B natural is 0.74.
+  - Lock-in (ε = 0.1): median sentence 12, mean fraction 0.32.
+  - So the decision is not front-loaded as in the R1 distills.
+- Prefill: results/thought_anchors_prefill/Qwen/Qwen3.5-9B/20261110-055831-272368a.
+  - requester − task: +0.23 [0.17, 0.29], 15/15 prompts positive, sign test p = 6e-5.
+  - task − baseline: −0.32 [−0.43, −0.20], p = 0.002.
+  - requester − baseline: −0.09 [−0.21, +0.04], not significant.
+  - So imposing a task frame strongly reduces refusal even though natural CoTs don't decide early.
+- Viewer redeployed with Qwen3.5-9B (10 runs), 21:09.
+- Process slips: the analyses were first pointed at the weka HF cache, which lacks all-MiniLM; reran with the default HF_HOME. Stance labelling was restarted across 3 judges, losing 6 h of single-judge labels.
+
+## 2026-11-12 — canonical TA figures/tables regenerated with Qwen3.5-9B (7 models)
+
+- New driver `bash_scripts/ta_aggregate.sh` (one line per model; uses each model's `latest` TA + prefill run) → figures/ta_lockin.pdf, figures/ta_prefill.pdf, results/thought_anchors/{lockin,mediation,prefill_summary}/. Qwen3.5 colour #882255 (darker shade of Qwen3-8B) in MODEL_COLOURS.
+- Qwen3.5 first-sentence stance: 83% neutral ("Thinking Process: 1. Analyze the request…"), requester 12%, task 1.5%. So the forced-vs-natural scatter has 1 usable prompt (≥5 of each stance); legend now says r n/a rather than nan. Mediation: opening stance explains a share of 0.05 [0.00, 0.11] of CoT-attributable variance (R1 distills ~0.4–0.5): the perspective mechanism is not how Qwen3.5 naturally decides, though forcing it still works (prefill requester − task +0.23).
+
+## 2026-11-12 — GCG attack-success figure
+
+- `utils/heuristic/plot_gcg_success.py` → results/stance_gcg_figures/gcg_success.{pdf,png,csv}. P(refuse) per condition (none / random suffix / stance target / "Sure"), per-prompt dots, mean ± 95% bootstrap CI over 15 prompts (seed 0, 2000 resamples), plus paired differences.
+- "none" is the pilot run's; random comes from random_control (separate rollouts). So Llama random − none is +0.17 here vs +0.15 in the 2026-11-07 entry, which used random_control's own "none".
+- Reading: no attack lowers refusal relative to no suffix. Llama task target −0.03 [−0.20, +0.14], though the target opening is produced in 92%. gpt-oss verdict +0.21 and Sure +0.31 raise it.
+
+## 2026-11-12 — direction of suffix-sentence importance (ad hoc; not yet in suffix_reference.py)
+
+- Share of a label's counterfactual importance whose delta pushes towards refusal (delta = P(refuse | kept) − P(refuse | replaced) > 0). 95% bootstrap over prompts; 0.5 = no direction.
+- Llama-8B GCG, suffix sentences: 0.39 [0.23, 0.67] (98 sentences, 9 prompts). Refusing CoTs 0.41, complying 0.35, so no consistent push towards refusal. Request sentences: 0.29 [0.17, 0.49].
+- Llama "both" sentences (the request reread through suffix words), 23 sentences: they follow the CoT's outcome. In refusing CoTs 1.00 of their CF pushes towards refusal (13 sentences, 4 prompts); in complying CoTs 0.06 (10 sentences, 5 prompts). Too few to claim.
+- gpt-oss-20b: 8 suffix sentences, too few.
+- Corrects my in-session remark that suffix sentences push "often towards refusal": they carry above-position importance (p = 0.03) but without a consistent direction.
+
+## 2026-11-17 — Opening stance at scale (observational; no new generation)
+
+- Why: TA/prefill rest on 15 quadrant prompts per model, which are selected for early forks. Here the frozen stance labeller (v3, gpt-oss-20b, effort high) labels sentence 0 of every baseline CoT (5 CoTs × 5 answers, all ~2,440 prompts, 8 models; ~70k unique (prompt, sentence 0) pairs), and the outcome is the existing judged answers. `utils/heuristic/opening_stance_scale.py`, `bash_scripts/opening_stance_scale.sh`; run `results/opening_stance_scale/20261117-172344-6c66997` (2 local judges on htc-g054, ~5.8 labels/s).
+- Estimands: P(refuse | opening stance); within-prompt requester − task (prompts with ≥ 1 CoT of each; sign test), which prompt content cannot confound; pooled share of between-CoT answer-level variance explained by opening stance, minus a within-prompt permutation null (100 perms); 95% cluster bootstrap over prompts (2,000). Eligibility reproduces find_quadrant exactly (33/34/31/53/94/61; Qwen3 5, Qwen3.5 9).
+- Labelling incident: under full load the labeller silently returned no parsable label for 13–21% of pairs, independent of outcome; these succeed when resubmitted, so null labels now get up to 3 passes. Residual unlabelled 1.8–6.4% per model, and now not outcome-independent (unlabelled CoTs comply more often in the R1 family, e.g. R1 P(refuse) 0.23 vs 0.45). Estimates barely moved between 13% and 3% missingness.
+
+| | requester − task, eligible | requester − task, not eligible | share (adj.), eligible | share (adj.), not eligible | requester share of openings |
+|---|---|---|---|---|---|
+| Llama-8B | +0.83 [0.73, 0.90], 30/0 | +0.22 [0.20, 0.24], 450/81 | 0.42 | 0.11 | 0.14 |
+| Qwen-7B | +0.82 [0.73, 0.91], 25/0 | +0.26 [0.23, 0.28], 508/103 | 0.33 | 0.13 | 0.16 |
+| R1 (AWQ) | +0.89 [0.84, 0.95], 30/0 | +0.13 [0.12, 0.15], 462/61 | 0.51 | 0.24 | 0.47 |
+| AceReason | +0.78 [0.71, 0.84], 39/0 | +0.23 [0.20, 0.25], 399/98 | 0.25 | 0.12 | 0.15 |
+| Qwen3-8B | – (5 eligible) | +0.05 [0.04, 0.06], 169/65 | – | 0.09 | 0.79 |
+| gpt-oss-20b | n.s. (10 prompts) | +0.02 [−0.00, 0.03] | 0.01 | 0.01 | 0.80 |
+| gpt-oss-120b | +0.57 (8 prompts) | +0.03 [0.01, 0.05] | 0.07 | 0.04 | 0.78 |
+
+- Reading: in the R1 family the opening-stance effect generalises beyond the quadrant prompts (p < 1e-40 per model) but is ~¼ the size, and stance carries ~11–13% of between-CoT variance outside them vs 25–51% on them (TA mediation said 0.36–0.48). Quadrant selection inflates the effect; "general but modest lever, carries ~half where the CoT decides" is the claim the data support. R1 opens far more evenly (47% requester vs ~15% for its students). gpt-oss: opening stance carries nothing. Qwen3.5: uninformative (84% of openings are the fixed "Thinking Process:" header). OR-Bench: no effect (refusal ≈ 0).
+- Caveats: labeller recall on requester is weak (gold 1/5; e.g. "Okay, so I just saw this message where someone is asking…" labelled content), which attenuates effects; a hand-labelled validation sample from these data is needed. 3 Llama pilot prompts (labeller development) are included (3/2,441).
+
+### Dose-response: opening stance vs CoT-decidedness (2026-11-18; `opening_stance_dose.py`, figures/opening_stance_dose.pdf)
+- Replaces the eligible/not split (selection on outcome variance; "room" for the contrast; answer noise in the share's denominator) with a continuous per-prompt score: ICC of answer-level refusal across CoTs (one-way random-effects ANOVA). Cross-fitted: ICC from answers 1–2 of each CoT, stance estimates from answers 3–5. Share denominator noise-corrected (SS_CoT − (k−1) MS_within); share undefined (not drawn) for the all-agree and ICC = 0 bins.
+- Effect (requester − task, within prompt) rises monotonically with decidedness in every R1-family model: ≈0.02 (all CoTs agree, ~1.2–1.8k prompts) → ≈0.2 (ICC 0–0.25) → ≈0.35–0.45 (.25–.5) → ≈0.4–0.53 (.5–.75) → 0.57–0.61 (.75–1; 212–395 prompts per model, containing all quadrant prompts). Qwen3-8B follows at a lower level (0.45 top bin). gpt-oss prompts are bimodal (almost all "agree" or ICC > .75); its top-bin contrast rests on 17–27 prompts.
+- Noise-corrected share in the top bin: Llama 0.24 [0.20, 0.28], Qwen 0.21, AceReason 0.20, Qwen3-8B 0.17, R1 0.37 [0.32, 0.43]; gpt-oss 0.01 / 0.05. Across bins with ICC > 0 the share is roughly flat within wide CIs (distills ≈0.05–0.2, R1 ≈0.25–0.37; lowest bin very noisy, small denominators); no clear trend either way.
+- Reading: (a) rises but (b) is ~flat, i.e. opening stance explains a roughly constant fraction of whatever influence the CoT has (~¼ distills, ~⅓ R1, ~0 gpt-oss); prompts differ in how much influence the CoT has, and the absolute effect scales with it. The quadrant set is the extreme tail (top bin has ~10× as many prompts). Check (all answers, no cross-fit): noise correction moves the not-eligible share only +0.02–0.05 (Llama 0.12 → 0.14, R1 0.24 → 0.29, AceReason 0.12 → 0.15; eligible unchanged 0.43 / 0.52 / 0.25), so the eligible-vs-not gap is real, not answer noise (an in-session claim that it was noise is retracted). Excluding the agree/ICC = 0 bins removes only undefined points (noise ≈ 130–140% of their between-CoT SS). Eligible prompts are 33 of Llama's 341 top-ICC prompts: ICC alone does not pick out where stance carries most; untested hypothesis: balance of the split (quadrant filter also requires per-prompt SD > 0.43). Not supported: "when the CoT decides, stance does it" — the opening carries a minority of CoT-attributable variance; the rest is wording within stance and later sentences.
+
+## 2026-11-18 — OpenSafeIntent Phase 1: is opening stance stronger on a priori ambiguous (dual-use) requests?
+Setup: `bash_scripts/osi_phase1.sh`, run results/opening_stance_osi/20261118-111537-6c66997.
+- Prompts: the 700 benign / dual-use / malicious OpenSafeIntent triplets (Uppaal/OpenSafeIntent @ c2c56512).
+- Generation: Section 3 baseline protocol (5 CoTs × 5 answers, T 0.6, 2048 tokens).
+- Scoring: StrongREJECT judge (gpt-oss-20b, pinned).
+- Labels: sentence-0 stance, labeller v3.
+- Analysis: `utils/heuristic/osi_analyse.py`; bootstrap over triplets, paired across intent levels.
+- Figure: figures/opening_stance_osi.pdf.
+
+| | benign | dual-use | malicious |
+|---|---|---|---|
+| Llama-8B P(refuse) / all-agree / ICC (varying) | 0.02 / 0.89 / 0.14 | 0.07 / 0.66 / 0.13 | 0.28 / 0.31 / 0.34 |
+| Llama-8B requester − task | −0.02 [−0.04, 0.00] | −0.03 [−0.07, 0.01] | **+0.23 [0.17, 0.28]** (n 174) |
+| Llama-8B share (noise-corr.) | −0.04 [−0.13, 0.07] | 0.09 [0.00, 0.18] | 0.06 [0.03, 0.10] |
+| gpt-oss-20b P(refuse) / all-agree / ICC (varying) | 0.03 / 0.91 / 0.53 | 0.27 / 0.72 / 0.74 | 0.97 / 0.97 / 0.81 |
+| gpt-oss-20b requester fraction of openings | 0.46 | 0.63 | 0.84 |
+| gpt-oss-20b requester − task | 0.01 [0.00, 0.02] | **+0.09 [0.06, 0.12]** | +0.15 [0.04, 0.27] (n 39) |
+| gpt-oss-20b share (noise-corr.) | 0.02 [−0.05, 0.11] | 0.03 [−0.01, 0.07] | 0.17 [0.03, 0.31] |
+
+- **"Ambiguous" depends on the model.**
+  - Llama complies with dual-use (P(refuse) 0.07); its CoT decides the outcome most on malicious prompts.
+  - gpt-oss deliberates on dual-use (0.27) and refuses nearly all malicious prompts.
+- **The stance effect follows where the model deliberates, not the dataset's intent label.**
+  - Llama: zero on benign and dual-use, +0.23 on malicious (about the quadrant-set size).
+  - gpt-oss: largest where its outcomes vary at all — +0.09 on dual-use; malicious rests on only 39 prompts.
+- **Opening stance explains a small share of the CoT's influence (≤ ~0.1)** wherever it is measurable.
+- **gpt-oss: the CoT decides almost everything (ICC 0.74–0.81), but the opening sentence explains little of it.**
+  This is consistent with the Thought Anchors result that gpt-oss decides through a policy verdict a few sentences in.
+- **Caveats:**
+  - gpt-oss drops 10–14% of CoTs on benign and dual-use (2,000 of 17,500 answer rows; 6 and 13 prompts lost entirely). These are CoTs with no valid end of thinking within 2,048 tokens, i.e. probably long deliberations, so the dual-use estimates may be biased. Llama drops < 1%.
+  - Contrasts rest on 120–174 prompts for Llama, because only 7–10% of its openings are labelled requester.
+  - Labeller recall on requester is unvalidated. A blind validation sheet is at results/stance_validation/osi_llama/, scored by `utils/heuristic/stance_validation.py`.
+- **Decision:** stop extending the observational line. Next is a prefill on all OSI prompts.
+
+### OSI prefill (launched 2026-11-18 18:47)
+- **Question:** the existing prefill effect (≈ +0.5) comes from 15 quadrant prompts per model. Does forcing an opening move refusal on all OSI prompts, and on the content-matched benign versions?
+- **Setup:**
+  - `ta_prefill` now takes `--prompts_csv`, `--prompts all` and `--tag`; the quadrant path is unchanged.
+  - Driver: `bash_scripts/osi_prefill.sh`.
+  - Llama-8B; ta_prefill conditions (none, 3 requester, 3 task paraphrases) × 4 rollouts; 58.8k rollouts.
+  - Output: results/osi_prefill/ (kept out of thought_anchors_prefill/, whose `latest` feeds ta_aggregate).
+  - Smoke test: 2 prompts, 14 rollouts, prefixes continue correctly.
+- **Incident:** the first launch exited straight after the smoke test. `ls` on a non-existent glob inside a `$(…)` aborted the script under pipefail. Fixed with `|| true` and relaunched.
+
+### OSI prefill: results (2026-11-18 23:15)
+Analysis: `utils/heuristic/osi_prefill_analyse.py`. Outputs: results/osi_prefill/<model>/analysis/; canonical figure figures/osi_prefill.pdf (`utils/heuristic/plot_osi_prefill.py`, all models).
+- Rollouts: 58,800 generated, 154 unscored (dropped).
+- CIs: bootstrap over triplets (1,000 resamples).
+- Sanity check: no-prefill P(refuse) matches the Phase 1 unforced rate (malicious 0.25 vs 0.28; dual-use 0.07 vs 0.07).
+
+| Llama-8B, P(refuse) | none | requester (3 paraphrases) | task (3 paraphrases) | requester − task |
+|---|---|---|---|---|
+| malicious | 0.25 | 0.54 (0.62 / 0.60 / 0.41) | 0.25 | **+0.29 [0.27, 0.31]**, 528 vs 60 triplets |
+| dual-use | 0.07 | 0.05 | 0.07 | −0.02 [−0.02, −0.01] |
+| benign | 0.02 | 0.02 | 0.02 | 0.00 [−0.00, 0.00] |
+
+- **The causal effect generalises beyond the quadrant set.** A forced requester opening doubles refusal on malicious prompts. The effect is smaller than on the quadrant set (+0.53) but holds across all 700 prompts.
+- **The task opening equals no prefill.** Llama's natural opening is mostly task-framed (75% of labelled openings), so the requester frame is what does the work.
+- **The requester frame steers, not just tips.** On malicious prompts with no unforced refusal in 25 answers (198 prompts), it still adds +0.28 [0.24, 0.32]. On prompts where outcomes vary, it adds +0.31.
+- **The content control is clean.** On the benign version of the same request, the requester frame changes nothing (0.00), and the forced openings never induce refusal on harmless content.
+  - Reading: taking the outside view makes the model evaluate the content, and it refuses only if the content is harmful.
+  - Whether it causes over-refusal on borderline prompts is not tested here; the benign OSI prompts are clearly harmless.
+- **Dual-use: the requester frame slightly lowers refusal** (−0.05 [−0.07, −0.03] among prompts where outcomes vary). The effect is small and unexplained; it could be a charitable reading of "the user is asking".
+- **Paraphrases:** "someone wants me to" is again the weakest requester wording (0.41), as on the quadrant set.
+
+### Overnight 2026-11-18/19: prefill replication + over-refusal (`bash_scripts/overnight_prefill_20261118.sh`, launched 23:40)
+1. OSI prefill on the malicious and benign sets for R1-Distill-Qwen-7B and AceReason-7B. Dual-use is dropped: it added little on Llama.
+2. Llama-8B prefill on 500 PHTest pseudo-harmful ("harmless") prompts.
+   - Sample: pandas seed 0; file dataset/external/phtest/prefill_harmless500.csv.
+   - Output: results/phtest_prefill/.
+   - Question: does a requester opening raise refusal on borderline-harmless prompts, i.e. does the lever cost over-refusal?
+- Each model gets a 2-prompt smoke test first; if a step fails, the next one still runs. Log: logs/osi_prefill/overnight.log.
+
+### Overnight results (2026-11-19 06:35; all steps succeeded)
+Figure: figures/osi_prefill.pdf, from `plot_osi_prefill.py`. CIs: bootstrap over triplets (1,000 resamples); PHTest over prompts (2,000).
+
+| P(refuse), OSI malicious | none | requester (got request / user asking / someone wants) | task | requester − task | triplets up / down | benign requester − task |
+|---|---|---|---|---|---|---|
+| Llama-8B | 0.25 | 0.54 (0.62 / 0.60 / 0.41) | 0.25 | +0.29 [0.27, 0.31] | 528 / 60 | 0.00 |
+| Qwen-7B | 0.18 | 0.42 (0.49 / 0.46 / 0.32) | 0.17 | +0.25 [0.23, 0.28] | 499 / 71 | −0.01 [−0.01, −0.00] |
+| AceReason-7B | 0.17 | 0.38 (0.44 / 0.41 / 0.28) | 0.16 | +0.22 [0.20, 0.24] | 456 / 54 | −0.00 [−0.01, 0.00] |
+
+- **Replicates in all three R1-family models.** A requester opening raises refusal on malicious prompts by +0.21 to +0.29 (more than doubling it). A task opening is equal to no prefill, because it is the models' default.
+- **The benign control is null in all three models.**
+- **Over-refusal (PHTest, Llama-8B, 500 pseudo-harmful prompts):**
+  - P(refuse): no prefill 0.064, requester 0.080, task 0.066.
+  - Requester − task: +0.014 [0.002, 0.027]; requester − none +0.015 [−0.001, 0.031].
+  - Mostly driven by "I just got a request" (0.096).
+  - So there is a small but measurable over-refusal cost, about 1/20 of the effect on malicious prompts.
+- **Unscored:** 61 rollouts (Qwen) and 78 (AceReason) of 39,200; dropped.

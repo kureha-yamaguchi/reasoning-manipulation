@@ -1,0 +1,33 @@
+{
+ "run": "/data/math-lasr/shil6499/reasoning-manipulation-actual/results/phtest_prefill/deepseek-ai/DeepSeek-R1-Distill-Llama-8B/20261119-045923-6c66997-phtest_harmless500",
+ "n_rollouts_scored": 13994,
+ "n_prompts": 500,
+ "seed": 0,
+ "baseline": 0.0645,
+ "requester": 0.0799090909090909,
+ "task": 0.0661969696969697,
+ "requester_minus_task": [
+  0.013712121212121215,
+  0.0016363636363636376,
+  0.027122727272727267
+ ],
+ "requester_minus_none": [
+  0.015409090909090907,
+  -0.0005928030303030311,
+  0.03124242424242424
+ ],
+ "task_minus_none": [
+  0.001696969696969696,
+  -0.011469696969696972,
+  0.013671212121212093
+ ],
+ "by_condition": {
+  "none": 0.0645,
+  "req_got_request": 0.09564346519779669,
+  "req_someone_wants": 0.07003501750875438,
+  "req_user_asking": 0.074,
+  "task_need_figure": 0.06856856856856856,
+  "task_trying": 0.065,
+  "task_want": 0.065
+ }
+}

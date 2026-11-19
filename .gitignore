@@ -529,3 +529,4 @@ results/thought_anchors_prefill/**/scored_rollouts_*.csv
 results/runpod/
 results/thought_anchors/**/latest
 results/thought_anchors_prefill/**/latest
+dataset/external/
