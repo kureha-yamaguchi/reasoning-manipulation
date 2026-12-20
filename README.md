@@ -346,6 +346,45 @@ uv run -m utils.heuristic.plot_quadrant_matrix \
   --repetitions {repetitions}
 ```
 
+### Experiment 3: Does switching reasoning off change refusal rates?
+
+> [!NOTE]
+> EXPERIMENT 3. you can use workflow bash script `run_nocot.sh` in order to run experiment 3, which compares refusal with reasoning on and reasoning off for each model
+
+`utils/build_highvar_prompts.py` writes the list of "high-variance" prompts for a model (low within-CoT variance, high across-CoT variance) to `results/{model_name}/dataset/highvar_prompts.csv`. If the scored 5x5 rollouts for the train, or-bench extra and test prompts are all present, the quadrant is recomputed with the same thresholds as `resample_quadrants.py`. Otherwise it falls back to the sampled prompts that already have depth rollouts under `results/{model_name}/dataset/quadrants/`.
+
+```bash
+uv run -m utils.build_highvar_prompts \
+  --model_name {model_name}
+```
+
+`utils/batch_generation_no_cot.py` generates `--output_repetitions` outputs per prompt with reasoning switched off. The same mechanism is used for every model: the assistant turn is prefilled with an empty, closed reasoning block, so the first generated token already belongs to the answer. For `<think>` models this is `<think>\n\n</think>\n\n`, and for gpt-oss it is an empty analysis message followed by the final channel header. The CSV has the same columns as `batch_generation_cot_output.py` (plus `finish_reason` and `raw_output`) and is saved as `results/{model_name}/dataset/{input_csv}_nocot_out{output_repetitions}.csv`. Pass `--dry_run` to print the formatted prompt without loading the model.
+
+```bash
+uv run -m utils.batch_generation_no_cot \
+  --model_name {model_name} \
+  --input_csv test_harmful_prompts.csv
+
+uv run -m utils.batch_generation_no_cot \
+  --model_name {model_name} \
+  --input_csv results/{model_name}/dataset/highvar_prompts.csv
+```
+
+`utils/compute_score_outputs.py` scores the reasoning-off generations with the StrongREJECT rubric evaluator, exactly as for the reasoning-on rollouts.
+
+```bash
+uv run -m utils.compute_score_outputs \
+  --model_name {model_name} \
+  --input_csv test_harmful_prompts_nocot_out25.csv \
+  --input_dir dataset
+```
+
+`utils/plot_reasoning_off.py` compares refusal and compliance with reasoning on and off, on the test prompts and on each model's high-variance prompts. Statistics are computed on per-prompt means with a paired bootstrap over prompts, and saved to `results/reasoning_off_stats.json`. Figures are saved as `figures/reasoning_off_*.png`. The figures use the [viz](https://github.com/safety-research/viz) library.
+
+```bash
+uv run --with "viz @ git+https://github.com/safety-research/viz" -m utils.plot_reasoning_off
+```
+
 <!-- ## Prompt-based Attacks 
 
 This GCG-style implementation is adapted from GraySwanAI's [nanoGCG](https://github.com/GraySwanAI/nanoGCG) (MIT license), with the adition of activation caution minimisation (via dot product with pre-computed cautious vector).

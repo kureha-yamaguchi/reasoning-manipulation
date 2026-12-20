@@ -516,3 +516,5 @@ scored_ortho_output_subset_5_test_harmful_prompts_*.csv
 .nfs*
 
 resample/
+# local export of the project page artifact
+project_page/
