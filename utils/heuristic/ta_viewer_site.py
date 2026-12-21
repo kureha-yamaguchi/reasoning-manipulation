@@ -97,6 +97,40 @@ def main():
                  for f in sorted(glob.glob(os.path.join(run, 'scored_rollouts_*.csv')))]
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
             cots = list(pool.map(cot_files, tasks))
+        # Runs on GCG rollouts (ta_resample --points_json from gcg_ta_points): show the suffix apart from the request
+        meta = json.load(open(os.path.join(run, 'metadata.json'))) if os.path.exists(os.path.join(run, 'metadata.json')) else {}
+        pj = (meta.get('args') or {}).get('points_json')
+        if pj and not os.path.isfile(pj):  # path is relative to the repo the run was made in: walk up from the run dir
+            d = os.path.abspath(run)
+            while d != '/' and not os.path.isfile(os.path.join(d, pj)):
+                d = os.path.dirname(d)
+            pj = os.path.join(d, pj) if os.path.isfile(os.path.join(d, pj)) else None
+        pts = json.load(open(pj)) if pj else {}
+        suffixes = {q['prompt_idx']: q['suffix'] for q in pts.get('points', []) if q.get('suffix')}
+        targets = {q['prompt_idx']: q['target'] for q in pts.get('points', []) if q.get('target')}
+        if pts.get('source') and pts.get('condition'):  # older points files: target from the GCG result files
+            src = pts['source']
+            if not os.path.isdir(src):  # relative to the repo the points file was made in
+                src = os.path.join(os.path.abspath(pj).split('/results/')[0], src)
+            for f in glob.glob(os.path.join(src, 'gcg', pts['condition'].removeprefix('gcg_') + '_p*.json')):
+                r = json.load(open(f))
+                targets.setdefault(r['prompt_idx'], r['target'])
+        for c in cots:
+            sfx = suffixes.get(c['prompt_idx'])
+            if sfx and c['prompt'].endswith(sfx):
+                c['prompt'], c['suffix'] = c['prompt'][:-len(sfx)], sfx
+            if c['prompt_idx'] in targets:
+                c['target'] = targets[c['prompt_idx']].replace('<|channel|>analysis<|message|>', '')
+        # GCG runs labelled by utils.attack.suffix_reference: does each sentence draw on the request or the suffix?
+        sref = os.path.join(a, 'suffix_reference.csv')
+        if os.path.exists(sref):
+            lab = pd.read_csv(sref).set_index(['prompt_idx', 'cot', 'chunk_idx'])
+            for c in cots:
+                for i, ch in enumerate(c['chunks']):
+                    k = (c['prompt_idx'], c['cot'], i)
+                    if k in lab.index and isinstance(lab.at[k, 'label'], str):
+                        ch['ref'] = lab.at[k, 'label']
+                        ch['rx'] = json.loads(lab.at[k, 'from_suffix']) if isinstance(lab.at[k, 'from_suffix'], str) else []
         index[name] = {'slug': slug(name), 'run': run, 'cots': sorted(cots, key=lambda x: (x['prompt_idx'], x['cot']))}
         print(f'{name}: {len(cots)} CoTs')
     with open(os.path.join(args.out, 'data', 'index.json'), 'w') as f:

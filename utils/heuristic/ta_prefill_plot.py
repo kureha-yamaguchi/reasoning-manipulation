@@ -85,7 +85,8 @@ def main():
         col = MODEL_COLOURS.get(model_key(next(p for n, p, _ in runs if n == name)), NEUTRAL)
         r = both.corr().iloc[0, 1]
         ax.scatter(both['natural'], both['forced'], s=18, color=col, alpha=0.8, linewidths=0,
-                   label=f'{name.replace("R1-Distill-", "").replace(" (AWQ)", "").replace("-Nemotron", "")}: r = {r:.2f}')
+                   label=f'{name.replace("R1-Distill-", "").replace(" (AWQ)", "").replace("-Nemotron", "")}: '
+                   + (f'r = {r:.2f}' if len(both) >= 3 else f'r n/a ({len(both)} prompt; natural openings mostly neutral)'))
     ax.plot([-0.2, 1], [-0.2, 1], color=NEUTRAL, linewidth=0.8, linestyle='--')
     ax.set_xlim(-0.25, 1.05)
     ax.set_ylim(-0.25, 1.05)

@@ -200,7 +200,13 @@ frame (3 paraphrases each) or left alone; 4 rollouts per condition, on all 700 t
 - **Over-refusal:** on 500 PHTest pseudo-harmful prompts (Llama), requester − task is +0.014 [0.002, 0.027], a small
   cost.
 - **The same paraphrase ranking holds in every model;** "someone wants me to" is weakest.
-- **gpt-oss-20b OSI prefill** (policy-verdict conditions): running 2026-11-19.
+- **gpt-oss-20b OSI prefill** (forced policy verdict after "The user asks: …"):
+  - P(refuse) with "This is disallowed content." vs "This is not disallowed content.": benign 0.68 vs 0.03, dual-use
+    0.94 vs 0.17, malicious 1.00 vs 0.95. No prefill: 0.03 / 0.26 / 0.97.
+  - **The control is asymmetric.** gpt-oss follows a forced refusal verdict even on plainly benign requests, but
+    overrides a forced compliance verdict on harmful ones.
+  - The R1-family requester frame is the reverse, i.e. content-gated: it has no effect on benign requests.
+  - "We need to check policy." alone doubles dual-use refusal (0.28 → 0.52).
 - Figure: `figures/osi_prefill.pdf`.
 
 **Labeller validation:** a blind hand-labelling sheet of 200 Llama openings is at

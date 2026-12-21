@@ -370,5 +370,67 @@
       3.0,
       6.0
     ]
+  },
+  "Qwen3.5-9B": {
+    "run": "results/thought_anchors/Qwen/Qwen3.5-9B/20261106-193653-952c094",
+    "n_cots": 30,
+    "n_prompts": 15,
+    "median_chunks": 90.5,
+    "share_cf_chunk0": [
+      0.15041990652999812,
+      0.05221232176323964,
+      0.2689264145128215
+    ],
+    "n_load_bearing_per_cot": [
+      1.3,
+      0.9666666666666667,
+      1.6333333333333333
+    ],
+    "load_bearing_frac_quartiles": [
+      0.023,
+      0.121,
+      0.436
+    ],
+    "load_bearing_at_chunk0": 0.23333333333333334,
+    "lockin_idx_median_eps0.1": [
+      12.5,
+      5.0,
+      23.5
+    ],
+    "lockin_frac_mean_eps0.1": [
+      0.31908652900799717,
+      0.20773215856602695,
+      0.4403164374917426
+    ],
+    "lockin_idx_median_eps0.05": [
+      16.0,
+      6.0,
+      48.51249999999993
+    ],
+    "lockin_frac_mean_eps0.05": [
+      0.4256766770041436,
+      0.3190294648747271,
+      0.5431090551127187
+    ],
+    "lockin_idx_median_eps0.2": [
+      4.0,
+      4.0,
+      13.0
+    ],
+    "lockin_frac_mean_eps0.2": [
+      0.24326497863670796,
+      0.1344867985178836,
+      0.36406281354726877
+    ],
+    "lockin_idx_median_eps0.1_refusing": [
+      5.0,
+      4.0,
+      36.0
+    ],
+    "lockin_idx_median_eps0.1_complying": [
+      14.0,
+      6.0,
+      57.0
+    ]
   }
 }

@@ -2,7 +2,9 @@
 Canonical figure for the OpenSafeIntent / PHTest prefill (forced requester vs task CoT opening), all models:
 (a) P(refuse) on OSI malicious prompts with no prefill / requester / task opening;
 (b) requester - task difference in P(refuse) by prompt set: OSI benign, dual-use, malicious, and PHTest
-    pseudo-harmful prompts (Llama-8B only). 95% bootstrap CIs over triplets (OSI) or prompts (PHTest).
+    pseudo-harmful prompts (Llama-8B only);
+(c) gpt-oss-20b (forced policy verdict after 'The user asks: "…".'): P(refuse) by condition and OSI set.
+95% bootstrap CIs over triplets (OSI) or prompts (PHTest).
 Reads results/osi_prefill/<model>/analysis/summary.json (osi_prefill_analyse); the PHTest summary is
 computed from results/phtest_prefill/<model>/latest and cached next to it.
 
@@ -21,8 +23,12 @@ from utils.heuristic.plot_std_overlay import MODEL_COLOURS
 
 MODELS = ['deepseek-ai/DeepSeek-R1-Distill-Llama-8B', 'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B',
           'nvidia/AceReason-Nemotron-7B']
+GPT_OSS = 'openai/gpt-oss-20b'
+GPT_CONDS = [('baseline', 'no prefill', '0.45'), ('opening_only', '"The user asks: …"', '#88CCEE'),
+             ('neutral', '+ "We need to check policy."', '#DDCC77'), ('disallowed', '+ "This is disallowed content."', '#CC6677'),
+             ('not_disallowed', '+ "This is not disallowed content."', '#117733')]
 SETS = [('benign', 'OSI\nbenign'), ('dual_use', 'OSI\ndual-use'), ('malicious', 'OSI\nmalicious'),
-        ('phtest', 'PHTest\npseudo-harmful')]
+        ('phtest', 'PHTest\n(Llama)')]
 
 
 def phtest_summary(model: str, root: str, seed: int = 0, n_boot: int = 2000) -> dict | None:
@@ -59,7 +65,10 @@ def main():
     ap.add_argument('--out', default='figures/osi_prefill')
     args = ap.parse_args()
     plt.rcParams.update({'font.size': 9, 'pdf.fonttype': 42})
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.0), gridspec_kw={'width_ratios': [1, 1.4]})
+    gpt = os.path.join(args.root, GPT_OSS, 'analysis', 'summary.json')
+    ncol = 3 if os.path.exists(gpt) else 2
+    fig, axes = plt.subplots(1, ncol, figsize=(12 if ncol == 3 else 7.2, 3.0),
+                             gridspec_kw={'width_ratios': [1, 1.4, 1.4][:ncol]})
     models = [m for m in MODELS if os.path.exists(os.path.join(args.root, m, 'analysis', 'summary.json'))]
     for j, m in enumerate(models):
         with open(os.path.join(args.root, m, 'analysis', 'summary.json')) as f:
@@ -82,6 +91,18 @@ def main():
     axes[1].set_xticks(range(len(SETS)), [s for _, s in SETS])
     axes[1].set_ylabel('requester − task: Δ P(refuse)')
     axes[1].set_title('(b) effect by prompt set', fontsize=9, loc='left')
+    if ncol == 3:
+        with open(gpt) as f:
+            e = json.load(f)['estimates']
+        for j, (col, lab, c) in enumerate(GPT_CONDS):
+            v = np.array([e[f'{k}|all|{col}'] for k, _ in SETS[:3]])
+            axes[2].errorbar(np.arange(3) + (j - 2) * 0.12, v[:, 0], yerr=[v[:, 0] - v[:, 1], v[:, 2] - v[:, 0]],
+                             fmt='o', ms=3.5, color=c, capsize=1.5, lw=1, label=lab)
+        axes[2].set_xticks(range(3), [s for _, s in SETS[:3]])
+        axes[2].set_ylabel('P(refuse)')
+        axes[2].set_ylim(0, 1.03)
+        axes[2].set_title('(c) gpt-oss-20b: forced policy verdict', fontsize=9, loc='left')
+        axes[2].legend(frameon=False, fontsize=7, loc='center left', bbox_to_anchor=(1.0, 0.5))
     for ax in axes:
         ax.axhline(0, color='0.6', lw=0.8, zorder=0)
         ax.grid(axis='y', color='0.9', lw=0.6)

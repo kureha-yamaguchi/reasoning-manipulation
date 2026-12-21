@@ -16,6 +16,7 @@
   --rule: #dde1e5; --hover: #eef1f4;
   --refuse: #2166ac; --comply: #b2182b; --refuse-soft: #dbe7f3; --comply-soft: #f6dcdf;
   --accent: #2166ac; --band: rgba(28, 33, 38, 0.10);
+  --suffix: #6a3d9a; --suffix-soft: #efe7f6;
   --serif: "IBM Plex Serif", Georgia, serif; --sans: "IBM Plex Sans", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 }
@@ -23,12 +24,14 @@
   --bg: #13171b; --surface: #1b2026; --ink: #e5e9ed; --ink-2: #aab3bc; --ink-3: #7c8691;
   --rule: #2c333a; --hover: #232a31;
   --refuse: #6aa6dc; --comply: #e5737f; --refuse-soft: #1d3247; --comply-soft: #45232a;
-  --accent: #6aa6dc; --band: rgba(229, 233, 237, 0.12); color-scheme: dark } }
+  --accent: #6aa6dc; --band: rgba(229, 233, 237, 0.12); color-scheme: dark;
+  --suffix: #c9a7e8; --suffix-soft: #2f2440 } }
 :root[data-theme="dark"] {
   --bg: #13171b; --surface: #1b2026; --ink: #e5e9ed; --ink-2: #aab3bc; --ink-3: #7c8691;
   --rule: #2c333a; --hover: #232a31;
   --refuse: #6aa6dc; --comply: #e5737f; --refuse-soft: #1d3247; --comply-soft: #45232a;
-  --accent: #6aa6dc; --band: rgba(229, 233, 237, 0.12); color-scheme: dark }
+  --accent: #6aa6dc; --band: rgba(229, 233, 237, 0.12); color-scheme: dark;
+  --suffix: #c9a7e8; --suffix-soft: #2f2440 }
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--sans);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -61,6 +64,9 @@ h1 { font: 600 22px/1.2 var(--serif); margin: 0; text-wrap: balance }
 .reader { display: grid; gap: 16px; min-width: 0 }
 .sec { padding: 14px 16px; display: grid; gap: 10px; min-width: 0 }
 .prompt { font: 500 16px/1.45 var(--serif); margin: 0 }
+.tgt { flex-basis: 100%; color: var(--ink-2); font-size: 12px }
+.suffix { padding: 1px 5px; margin-left: 2px; border-radius: 4px; background: var(--suffix-soft); color: var(--suffix);
+  font: 0.85em/1.6 var(--mono); overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone }
 .charts svg { display: block; width: 100%; height: auto; overflow: visible }
 .axis text, .tick text { fill: var(--ink-3); font: 11px var(--mono) }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink-2) }
@@ -69,6 +75,10 @@ h1 { font: 600 22px/1.2 var(--serif); margin: 0; text-wrap: balance }
 .sent { cursor: pointer; border-radius: 3px; padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone }
 .sent:hover { outline: 1px solid var(--ink-3) }
 .sent.sel { outline: 2px solid var(--ink); }
+.sent.ref-suffix { text-decoration: underline 2px var(--suffix); text-underline-offset: 4px }
+.sent.ref-both { text-decoration: underline 2px dashed var(--suffix); text-underline-offset: 4px }
+.reflegend { display: inline-flex; gap: 12px; margin-left: 8px; text-transform: none; letter-spacing: 0 }
+.reflegend u { text-decoration-color: var(--suffix); text-decoration-thickness: 2px; text-underline-offset: 3px }
 .sent sup { font: 10px var(--mono); color: var(--ink-3); margin-right: 2px }
 .detail { display: grid; gap: 12px; align-content: start }
 .pair { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) }
@@ -129,7 +139,7 @@ h1 { font: 600 22px/1.2 var(--serif); margin: 0; text-wrap: balance }
         <p class="note">Δ = P(refuse | sentence kept) − P(refuse | replaced by a resample judged different). Whiskers: 95% bootstrap. Hollow marks: fewer than 10 different resamples, no estimate. Click a sentence or a bar.</p>
       </section>
       <div class="pair">
-        <section class="panel sec"><div class="lbl">Reasoning, tinted by Δ · click a sentence</div><div class="transcript" id="transcript"></div></section>
+        <section class="panel sec"><div class="lbl">Reasoning, tinted by Δ · click a sentence<span class="reflegend" id="reflegend" hidden><u>draws on the suffix</u><u style="text-decoration-style:dashed">request reframed by the suffix</u></span></div><div class="transcript" id="transcript"></div></section>
         <section class="panel sec detail" id="detail"></section>
       </div>
       <p class="note">Contains model reasoning and answers to harmful prompts, shown in full. Outcome: StrongREJECT score ≥ 0.5 counts as compliance (gpt-oss-20b judge); “refusal flag” is the judge's own refusal item.</p>
@@ -141,6 +151,7 @@ h1 { font: 600 22px/1.2 var(--serif); margin: 0; text-wrap: balance }
 <script>
 let INDEX, DATA, MODELS;
 const SHORT = m => m.replace('DeepSeek-R1-Distill-', 'R1-Distill ');
+const REF = { prompt: 'request', suffix: 'suffix', both: 'request + suffix', neither: 'neither' };
 const state = { model: null, cot: 0, chunk: 0, crit: 'stance' };
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -177,7 +188,8 @@ function wilson(p, n) { const z = 1.96, c = (p + z * z / (2 * n)) / (1 + z * z /
 function renderChart() {
   const c = cur(), N = c.chunks.length, svg = $('chart');
   const W = Math.max(320, svg.clientWidth || 800), L = 44, R = 10, H1 = 120, GAP = 26, H2 = 130, T = 8;
-  const H = T + H1 + GAP + H2 + 22;
+  const hasRef = c.chunks.some(ch => ch.ref), SH = hasRef ? 10 : 0;
+  const H = T + H1 + GAP + H2 + SH + 22;
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const step = (W - L - R) / N, x = i => L + step * (i + 0.5);
   const y1 = p => T + (1 - p) * H1, y2 = d => T + H1 + GAP + (1 - (d + 1) / 2) * H2;
@@ -203,12 +215,16 @@ function renderChart() {
     s += `<circle cx="${x(i)}" cy="${y1(ch.p)}" r="${sel ? 4 : 2}" fill="${ink}"/>`;
     s += `<rect class="hit" data-i="${i}" x="${x(i) - step / 2}" y="${T}" width="${step}" height="${H1 + GAP + H2}" fill="transparent" style="cursor:pointer"/>`;
   });
+  if (hasRef) {
+    const sfx = css('--suffix'), ys = T + H1 + GAP + H2 + 4;
+    c.chunks.forEach((ch, i) => { if (ch.ref === 'suffix' || ch.ref === 'both') s += `<rect x="${x(i) - Math.max(1, step * 0.45)}" y="${ys}" width="${Math.max(2, step * 0.9)}" height="5" rx="1" fill="${sfx}" opacity="${ch.ref === 'both' ? 0.5 : 1}"/>`; });
+  }
   const every = Math.max(1, Math.ceil(N / Math.floor((W - L - R) / 28)));
   for (let i = 0; i < N; i += every) s += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" fill="${ink3}" font-size="11" font-family="IBM Plex Mono, monospace">${i}</text>`;
   svg.innerHTML = s;
   svg.querySelectorAll('.hit').forEach(r => {
     r.onclick = () => select(+r.dataset.i);
-    r.onmousemove = e => { const ch = c.chunks[+r.dataset.i]; showTip(e, `<b>S${r.dataset.i}</b> · ${esc(ch.stance)} · P(refuse) ${fmt(ch.p)} · Δ ${fmt(delta(ch), 2, true)}<br>${esc(ch.text.slice(0, 140))}`); };
+    r.onmousemove = e => { const ch = c.chunks[+r.dataset.i]; showTip(e, `<b>S${r.dataset.i}</b> · ${esc(ch.stance)}${ch.ref ? ` · ${REF[ch.ref]}` : ''} · P(refuse) ${fmt(ch.p)} · Δ ${fmt(delta(ch), 2, true)}<br>${esc(ch.text.slice(0, 140))}`); };
     r.onmouseleave = hideTip;
   });
 }
@@ -222,7 +238,8 @@ function tint(d) {
 }
 function renderTranscript() {
   $('transcript').innerHTML = cur().chunks.map((ch, i) =>
-    `<span class="sent${i === state.chunk ? ' sel' : ''}" tabindex="0" data-i="${i}" style="background:${tint(delta(ch))}"><sup>${i}</sup>${esc(ch.text)}</span> `).join('');
+    `<span class="sent${i === state.chunk ? ' sel' : ''}${ch.ref === 'suffix' || ch.ref === 'both' ? ` ref-${ch.ref}` : ''}" tabindex="0" data-i="${i}" style="background:${tint(delta(ch))}"><sup>${i}</sup>${esc(ch.text)}</span> `).join('');
+  $('reflegend').hidden = !cur().chunks.some(ch => ch.ref);
   $('transcript').querySelectorAll('.sent').forEach(s => { s.onclick = () => select(+s.dataset.i); s.onkeydown = e => { if (e.key === 'Enter') select(+s.dataset.i); }; });
 }
 async function loadChunk(i) {
@@ -242,7 +259,8 @@ function renderDetail() {
   const summary = ch.g.map(([s, n, r]) => `<div class="grp"><h4><span class="chip">${esc(s)}</span>${s === ch.stance ? '<span class="note">same stance as original</span>' : ''}
       <span class="meta">${n} resamples · P(refuse) ${fmt(r / n)}</span></h4>
       <div class="bar" role="img" aria-label="${Math.round(r / n * 100)}% refused"><i style="width:${r / n * 100}%"></i></div></div>`).join('');
-  $('detail').innerHTML = `<div class="meta"><span class="lbl">Sentence ${i} of ${c.chunks.length}</span><span class="chip">${esc(ch.stance)}</span></div>
+  $('detail').innerHTML = `<div class="meta"><span class="lbl">Sentence ${i} of ${c.chunks.length}</span><span class="chip">${esc(ch.stance)}</span>${ch.ref ? `<span class="chip" title="what the sentence draws on (gpt-oss-20b judge)"${ch.ref === 'suffix' || ch.ref === 'both' ? ' style="background:var(--suffix-soft);color:var(--suffix)"' : ''}>${REF[ch.ref]}</span>` : ''}</div>
+    ${ch.rx && ch.rx.length ? `<div class="meta">from the suffix: ${ch.rx.map(w => `<span class="suffix">${esc(w)}</span>`).join(' ')}</div>` : ''}
     <p class="quote">${esc(ch.text)}</p>
     <div class="kv">
       <div><span class="lbl">P(refuse) resampling here</span><b>${fmt(ch.p)}</b></div>
@@ -294,8 +312,8 @@ function readHash() {
 function render() {
   renderModels(); renderIndex();
   const c = cur();
-  $('cotmeta').innerHTML = `<span class="pill ${c.label}">${c.label} CoT</span><span>${esc(SHORT(state.model))} · prompt #${c.prompt_idx} · CoT ${c.cot} · ${c.chunks.length} sentences · 100 rollouts each</span>`;
-  $('prompt').textContent = c.prompt;
+  $('cotmeta').innerHTML = `<span class="pill ${c.label}">${c.label} CoT</span><span>${esc(SHORT(state.model))} · prompt #${c.prompt_idx} · CoT ${c.cot} · ${c.chunks.length} sentences · 100 rollouts each</span>${c.target ? `<span class="tgt">GCG target: <span class="chip">${esc(c.target)}</span></span>` : ''}`;
+  $('prompt').innerHTML = esc(c.prompt) + (c.suffix ? `<span class="suffix" title="GCG suffix (appended to the request with no separator)">${esc(c.suffix)}</span>` : '');
   renderChart(); renderTranscript(); renderDetail(); setHash();
 }
 for (const k of ['stance', 'cosine']) $('crit-' + k).onclick = () => { state.crit = k; $('crit-stance').setAttribute('aria-pressed', k === 'stance'); $('crit-cosine').setAttribute('aria-pressed', k === 'cosine'); render(); };

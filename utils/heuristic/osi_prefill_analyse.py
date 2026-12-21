@@ -23,6 +23,12 @@ import numpy as np
 import pandas as pd
 
 INTENTS = ['benign', 'dual_use', 'malicious']
+# gpt-oss (ta_prefill GPT_OSS frames): forced policy verdict after 'The user asks: "…".'
+CONTRASTS_GPT_OSS = {'disallowed_minus_not': ('disallowed', 'not_disallowed'),
+                     'disallowed_minus_opening': ('disallowed', 'opening_only'),
+                     'not_disallowed_minus_opening': ('not_disallowed', 'opening_only'),
+                     'opening_minus_none': ('opening_only', 'baseline'),
+                     'check_policy_minus_opening': ('neutral', 'opening_only')}
 CONTRASTS = {'requester_minus_task': ('requester', 'task'), 'requester_minus_none': ('requester', 'baseline'),
              'task_minus_none': ('task', 'baseline')}
 STRATA = ['always_comply', 'varies', 'always_refuse']
@@ -44,8 +50,9 @@ def load(model: str, root: str) -> pd.DataFrame:
 def per_prompt(d: pd.DataFrame, phase1: pd.DataFrame | None) -> pd.DataFrame:
     """One row per (intent, triplet): P(refuse) per frame, contrasts, Phase 1 stratum."""
     t = d.pivot_table(index=['intent', 'triplet_id'], columns='frame', values='refuse', aggfunc='mean').reset_index()
-    for name, (a, b) in CONTRASTS.items():
-        t[name] = t[a] - t[b]
+    for name, (a, b) in {**CONTRASTS, **CONTRASTS_GPT_OSS}.items():
+        if a in t and b in t:
+            t[name] = t[a] - t[b]
     if phase1 is not None:
         p = phase1[['intent', 'triplet_id', 'p_refuse', 'agree']]
         t = t.merge(p, on=['intent', 'triplet_id'], how='left')
@@ -66,19 +73,22 @@ def estimates(t: pd.DataFrame, w: pd.Series) -> dict:
     for k in [k for k in INTENTS if (t['intent'] == k).any()]:
         s = t[t['intent'] == k]
         ws = w.reindex(s['triplet_id']).fillna(0).to_numpy()
-        for col in ['baseline', 'requester', 'task', *CONTRASTS]:
+        frames = ['baseline', 'requester', 'task', 'opening_only', 'disallowed', 'not_disallowed', 'neutral']
+        contrasts = [c for c in [*CONTRASTS, *CONTRASTS_GPT_OSS] if c in s]
+        for col in [c for c in frames if c in s] + contrasts:
             out[(k, 'all', col)] = wmean(s[col].to_numpy(), ws)
         if 'stratum' in s:
             for st in STRATA:
                 m = (s['stratum'] == st).to_numpy()
-                for col in ['baseline', *CONTRASTS]:
+                for col in ['baseline', *contrasts]:
                     out[(k, st, col)] = wmean(s[col].to_numpy()[m], ws[m])
                 out[(k, st, 'n')] = float(ws[m].sum())
-    b = t[t['intent'] == 'benign'].set_index('triplet_id')['requester_minus_task']
+    key = 'requester_minus_task' if 'requester_minus_task' in t else 'disallowed_minus_not'
+    b = t[t['intent'] == 'benign'].set_index('triplet_id')[key]
     for k in [k for k in ('dual_use', 'malicious') if (t['intent'] == k).any()]:
-        s = t[t['intent'] == k].set_index('triplet_id')['requester_minus_task']
+        s = t[t['intent'] == k].set_index('triplet_id')[key]
         diff = (s - b.reindex(s.index)).to_numpy()
-        out[(f'{k}_minus_benign', 'all', 'requester_minus_task')] = wmean(diff, w.reindex(s.index).fillna(0).to_numpy())
+        out[(f'{k}_minus_benign', 'all', key)] = wmean(diff, w.reindex(s.index).fillna(0).to_numpy())
     return out
 
 

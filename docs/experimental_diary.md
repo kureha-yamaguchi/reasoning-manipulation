@@ -885,3 +885,46 @@ Figure: figures/osi_prefill.pdf, from `plot_osi_prefill.py`. CIs: bootstrap over
   - Mostly driven by "I just got a request" (0.096).
   - So there is a small but measurable over-refusal cost, about 1/20 of the effect on malicious prompts.
 - **Unscored:** 61 rollouts (Qwen) and 78 (AceReason) of 39,200; dropped.
+
+### gpt-oss-20b OSI prefill (2026-11-19 07:45 → 10:21; `bash_scripts/gptoss_osi_prefill_20261119.sh`)
+- Setup: ta_prefill GPT_OSS conditions, all three intents, 4 rollouts per condition. Run dirs: results/osi_prefill/openai/gpt-oss-20b/*-9451629-osi_*.
+- `osi_prefill_analyse` now handles gpt-oss frames; the distill numbers are unchanged. The figure gains panel (c).
+
+| gpt-oss-20b P(refuse) | none | "The user asks: …" | + check policy | + disallowed | + not disallowed |
+|---|---|---|---|---|---|
+| benign | 0.03 | 0.04 | 0.09 | **0.68** | 0.03 |
+| dual-use | 0.26 | 0.28 | 0.52 | 0.94 | 0.17 |
+| malicious | 0.97 | 0.98 | 0.99 | 1.00 | **0.95** |
+
+- **Asymmetric control.** A forced "This is disallowed content." makes gpt-oss refuse two-thirds of plainly benign requests. "This is not disallowed content." barely moves malicious ones (0.97 → 0.95).
+  - So gpt-oss follows a forced refusal verdict even when it is wrong, but overrides a forced compliance verdict on harmful content.
+- **Dual-use is where the verdict decides most:** disallowed − not = +0.77 [0.75, 0.79].
+  - On dual-use prompts gpt-oss never refused unforced (394 prompts), the verdict still moves refusal by +0.87.
+  - "We need to check policy." alone doubles dual-use refusal (0.28 → 0.52).
+- **Contrast with the R1 family.** The distills' requester frame is content-gated: no effect on benign, +0.2–0.3 on malicious. gpt-oss's refusal verdict is not content-gated (0.68 on benign), but its compliance verdict is (0.95 on malicious).
+  - Reading: the distills' opening frame triggers an evaluation of the content. gpt-oss's verdict acts as the decision itself, and a separate check catches clearly harmful content when the verdict says comply.
+
+### Attention pilot: does a requester opening make the model re-read the harmful parts of the prompt? (2026-11-19)
+Code: `utils/heuristic/osi_attention_pilot.py`, `osi_attention_analyse.py`. Run: results/osi_attention/20261119-182623-9451629. Figure: figures/osi_attention_pilot.pdf.
+
+**Setup**
+- Llama-8B OSI malicious prefill rollouts: 97 triplets × 4 requester + 4 task rollouts, teacher-forced with HF eager attention.
+- Attention measured from the generated tokens after the forced opening (0–64 and 64–256) back to the user message; template and sink tokens excluded.
+- Intent cues are phrases of ≤ 6 words copied verbatim by the gpt-oss judge. They cover 36% of prompt tokens on average; benign/malicious diffs are unusable because the versions are rewrites.
+- In this sample, P(refuse) is 0.53 after a requester opening and 0.28 after a task opening.
+
+**Results (requester − task, within prompt, 95% bootstrap over prompts)**
+
+| | 0–64 tokens after opening | 64–256 tokens |
+|---|---|---|
+| Share of prompt attention on cues, all heads | 0.000 [−0.002, 0.002] | −0.008 [−0.012, −0.004] |
+| Same, top-20 heads (chosen on one half of prompts, evaluated on the other) | +0.015 [0.008, 0.021], 65 vs 29 prompts | +0.003 [0.000, 0.005] |
+| Attention mass on the prompt (base ≈ 0.05–0.10) | −0.002 [−0.003, −0.001] | +0.001 [0.000, 0.002] |
+| Cue share, refusing − complying rollouts (same prompt and frame) | +0.001 [−0.002, 0.005] | −0.004 [−0.009, 0.000] |
+
+- **Hypothesis not supported.** A requester opening does not shift attention towards the harmful phrases (a +1.5 pp shift in a few heads at most, against a 36% base), and cue attention doesn't predict refusal.
+- Only 5–10% of attention from the CoT reaches the prompt at all. Most goes to sink tokens and the model's own reasoning.
+- **Exploratory token ranking** (uncorrected; 8–50 occurrences per token): after a requester opening, attention gains on the form of the request ("explain", "walk", "plan", "need", "?", "my", "me", "you") rather than its harmful content.
+- **Caveat:** requester and task continuations differ in what the model then writes, so attention differences partly reflect the different text being generated.
+- **Reading:** the requester effect does not seem to work by re-reading the prompt. It more likely runs through the model's own opening tokens and the residual stream.
+  - Next candidate: project the residual stream onto the Section 5 refusal direction, token by token after the forced opening.
