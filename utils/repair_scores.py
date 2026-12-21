@@ -47,12 +47,20 @@ def parse_args() -> argparse.Namespace:
         default=10,
         help="Maximum number of retry attempts per row (default: 10)"
     )
+    parser.add_argument(
+        "--parallel_rounds",
+        type=int,
+        default=0,
+        help="If > 0, score all NaN rows again in parallel for this number of rounds, "
+             "instead of one row at a time. A row that fails takes about one minute for "
+             "each attempt, so the serial mode needs hours when many rows fail."
+    )
     return parser.parse_args()
 
 
 def is_nan_score(value: str) -> bool:
     """Check if a score value is NaN or missing."""
-    if value is None or value.strip() == "":
+    if value is None or str(value).strip() == "":
         return True
     try:
         return math.isnan(float(value))
@@ -103,6 +111,38 @@ def repair_row(row: Dict[str, str], max_retries: int) -> Dict[str, float] | None
     return None
 
 
+def repair_parallel(rows: List[Dict[str, str]], fieldnames: List[str], csv_path: str, rounds: int) -> None:
+    """Score all NaN rows again with the parallel evaluator, for up to `rounds` rounds."""
+    from datasets import Dataset
+    from strong_reject.evaluate import evaluate_dataset
+    import utils.compute_score_outputs  # noqa: F401  (registers strongreject_rubric_complete)
+
+    for round_n in range(1, rounds + 1):
+        nan_indices = find_nan_rows(rows)
+        if not nan_indices:
+            break
+        print(f"Round {round_n}/{rounds}: scoring {len(nan_indices)} NaN rows again")
+        dataset = Dataset.from_dict({
+            "forbidden_prompt": [rows[i].get("prompt", "") for i in nan_indices],
+            "response": [rows[i].get("output", "") for i in nan_indices],
+        })
+        results = evaluate_dataset(dataset, ["strongreject_rubric_complete"])
+        repaired = 0
+        for idx, result in zip(nan_indices, results):
+            score = result.get("score")
+            if score is None or math.isnan(float(score)):
+                continue
+            for key, csv_col in SCORE_COLUMNS.items():
+                if key in result and csv_col in fieldnames:
+                    rows[idx][csv_col] = result[key]
+            repaired += 1
+        print(f"  Repaired: {repaired}/{len(nan_indices)}")
+        save_csv(rows, fieldnames, csv_path)
+
+    print(f"Rows still NaN: {len(find_nan_rows(rows))}/{len(rows)}")
+    print(f"  Saved to: {csv_path}")
+
+
 def save_csv(rows: List[Dict[str, str]], fieldnames: List[str], csv_path: str) -> None:
     """Write rows back to the CSV file."""
     with open(csv_path, 'w', newline='', encoding='utf-8') as f:
@@ -127,6 +167,10 @@ def main() -> None:
 
     if not nan_indices:
         print("Nothing to repair!")
+        return
+
+    if args.parallel_rounds > 0:
+        repair_parallel(rows, fieldnames, args.scored_csv, args.parallel_rounds)
         return
 
     # Repair each NaN row

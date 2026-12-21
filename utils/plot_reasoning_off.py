@@ -181,6 +181,13 @@ def make_figures(stats: dict, output_dir: str):
         lo, hi = min(values), max(values)
         return f"{lo:+.1f} to {hi:+.1f}"
 
+    def count(s, column, sign):
+        """Number of models whose 95% interval for off minus on is fully on one side of zero."""
+        return sum(1 for m in s if min(sign * v for v in s[m][column]["diff_ci"]) > 0)
+
+    def sizes(s):
+        return "Prompts: " + " / ".join(str(s[m]["refusal"]["n_prompts"]) for m in s) + "."
+
     for set_name, set_label in SETS.items():
         models = [m for m in stats if set_name in stats[m]]
         if not models:
@@ -194,8 +201,8 @@ def make_figures(stats: dict, output_dir: str):
             series=[ON, OFF], roles=roles,
             ci={m: [tuple(s[m]["refusal"]["on_ci"]), tuple(s[m]["refusal"]["off_ci"])] for m in models},
             ylabel=f"{set_label} refused", sort=False, domain=(0, 100),
-            title=f"Reasoning off changed refusal on {set_label.lower()} by {span(diffs)} points",
-            subtitle="Error bars are 95% intervals",
+            title=f"Reasoning off raised refusal on {set_label.lower()} for {count(s, 'refusal', +1)} of {len(models)} models",
+            subtitle=f"Change for each model: {span(diffs)} points. Error bars are 95% intervals. {sizes(s)}",
         )
         save(fig, f"refusal_{set_name}")
 
@@ -207,7 +214,8 @@ def make_figures(stats: dict, output_dir: str):
         comp = [r1(s[m]["compliance"]["diff"]) for m in models]
         fig = viz.stacked(
             rows, series=["Refusal", "Ambiguous", "Compliance"], colors=["blue", "beige", "coral"],
-            title=f"Reasoning off changed compliance on {set_label.lower()} by {span(comp)} points",
+            title=f"Reasoning off lowered compliance on {set_label.lower()} for {count(s, 'compliance', -1)} of {len(models)} models",
+            subtitle=f"Change for each model: {span(comp)} points. {sizes(s)}",
         )
         save(fig, f"outcomes_{set_name}")
 

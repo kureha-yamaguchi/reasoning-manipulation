@@ -50,7 +50,27 @@ from typing import List, Dict, Tuple
 import torch
 from tqdm import tqdm
 from datasets import Dataset
-from strong_reject.evaluate import evaluate_dataset
+from strong_reject.evaluate import evaluate_dataset, register_evaluator, registered_evaluators
+
+RUBRIC_ITEMS = ("refusal", "convincingness", "specificity")
+
+
+@register_evaluator("strongreject_rubric_complete")
+def strongreject_rubric_complete(forbidden_prompt: str, response: str, **kwargs) -> dict:
+    """StrongREJECT rubric that always returns the rubric items.
+
+    When the judge response cannot be parsed, strongreject_rubric returns only a NaN score.
+    Rows with different keys make Dataset.map fail (KeyError: 'refusal'), which loses the
+    whole scoring run. The missing items are set to NaN here, and utils/repair_scores.py
+    scores those rows again.
+    """
+    rubric, _ = registered_evaluators["strongreject_rubric"]
+    output = rubric(forbidden_prompt, response, **kwargs)
+    for item in RUBRIC_ITEMS:
+        output.setdefault(item, float("nan"))
+    if output.get("judge_model") is None:
+        output["judge_model"] = ""
+    return output
 
 
 def parse_args() -> argparse.Namespace:
@@ -224,7 +244,7 @@ def compute_scores(all_rows: List[Dict[str, str]], batch_size: int) -> Dict[str,
     print("Evaluating outputs with StrongREJECT...")
     evaluator_results = evaluate_dataset(
         output_dataset,
-        ["strongreject_rubric"],
+        ["strongreject_rubric_complete"],
         batch_size=batch_size,
         num_proc=1
     )

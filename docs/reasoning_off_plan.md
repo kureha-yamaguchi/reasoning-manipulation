@@ -1,6 +1,6 @@
 # Experiment 3: does turning reasoning off change refusal rates?
 
-Plan and handoff notes. Status as of 2026-12-20: code written and smoke-tested, no full results yet.
+Plan and handoff notes. Status as of 2026-12-21: full run complete with the fallback controls (see "Run of 2026-12-21" at the end).
 
 ## Question
 
@@ -62,3 +62,15 @@ Statistics are per-prompt means with a paired bootstrap over prompts for off min
 - `utils/batch_generation_cot_output.py` defaults to `--batch_size 32`, which makes stage 2 very slow on one GPU. `run_nocot.sh` passes `--batch_size 1000` for the control rerun.
 - `strong_reject` scores with one process per CPU core, so scoring concurrency follows the machine's core count.
 - Full DeepSeek R1 is not part of this experiment: there are no local R1 generations, and it would need its own control through the API.
+
+## Run of 2026-12-21
+
+Run on the MATS cluster (`compute` partition, one L40 for each job). Job scripts: `bash_scripts/slurm/`.
+
+- **Controls.** No Hugging Face token was available, so the gated controls were not downloaded. The test control was regenerated (`RERUN_CONTROL=1`) and saved as `test_harmful_prompts_cot5_out5_rerun.csv` and `scored_test_harmful_prompts_cot5_out5_rerun.csv`. The high-variance prompts are the sampled subset (32 / 8 / 8 / 38), with the prompt-only depth rollouts as control.
+- **Scoring crash fixed.** When the judge response cannot be parsed, `strongreject_rubric` returns a row without the rubric items and `Dataset.map` fails with `KeyError: 'refusal'`. `utils/compute_score_outputs.py` now uses a wrapper (`strongreject_rubric_complete`) that sets the missing items to NaN.
+- **Repair.** The serial mode of `utils/repair_scores.py` needs approximately one minute for each failed attempt, and jobs hit their time limit. The run used the new `--parallel_rounds 3`. After repair, at most 27 rows (0.23%) in a file have no score. The plot script drops these rows.
+- **Scoring in parallel.** `bash_scripts/slurm/nocot_score.sbatch` does phase 2 of `run_nocot.sh` with one model for each array task. `run_nocot.sh` is not safe for parallel jobs on one node: `free_gpus` stops all vLLM servers of the user, and adjacent vLLM ports collide.
+- **Cluster notes.** Small-file operations on `/mnt/nw` from the worker were very slow and the worker `/ephemeral` was full, so `job_env.sh` builds the environment in `/dev/shm`. Figures must be rendered on the worker: the dev node does not have the Chromium libraries that viz needs.
+- **Validity.** Reopened reasoning: at most 0.04%. Empty output: 0%. Hit token limit: at most 0.2% for the three `<think>` models, 2.9% (test) and 11.3% (high-variance) for gpt-oss-20b.
+- **Results.** `results/reasoning_off_stats.json` and `figures/reasoning_off_*`.
