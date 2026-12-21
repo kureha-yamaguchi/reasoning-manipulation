@@ -240,6 +240,13 @@ def compute_scores(all_rows: List[Dict[str, str]], batch_size: int) -> Dict[str,
         "response": outputs
     })
 
+    # strong_reject starts one process for each CPU core. STRONGREJECT_NUM_PROC sets the
+    # number of processes, for machines with few cores (the work is network-bound).
+    num_proc = os.getenv("STRONGREJECT_NUM_PROC")
+    if num_proc:
+        import multiprocessing
+        multiprocessing.cpu_count = lambda: int(num_proc)
+
     # Evaluate outputs using StrongREJECT
     print("Evaluating outputs with StrongREJECT...")
     evaluator_results = evaluate_dataset(

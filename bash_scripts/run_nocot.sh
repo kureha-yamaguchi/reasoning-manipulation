@@ -21,6 +21,11 @@ set -euo pipefail
 # Environment variables:
 #   RERUN_CONTROL   - default 0
 #   START_PHASE     - default 1
+#   END_PHASE       - default 3
+#   INPUT_NAME      - default test_harmful_prompts (a CSV in dataset/, without .csv)
+#   HIGHVAR         - default 1; 0 skips the high-variance prompts
+#   REPAIR_PARALLEL_ROUNDS - default 0 (serial repair); > 0 uses utils.repair_scores --parallel_rounds
+#   STRONGREJECT_NUM_PROC  - scoring processes (default: the CPU count of the machine)
 #   OUTPUT_REPS     - default 25
 #   VLLM_PORT       - default 8000
 #   VLLM_TP_SIZE    - default 1
@@ -37,6 +42,10 @@ MODEL_NAMES=(
 RERUN_CONTROL="${RERUN_CONTROL:-0}"
 START_PHASE="${START_PHASE:-1}"
 OUTPUT_REPS="${OUTPUT_REPS:-25}"
+END_PHASE="${END_PHASE:-3}"
+INPUT_NAME="${INPUT_NAME:-test_harmful_prompts}"
+HIGHVAR="${HIGHVAR:-1}"
+REPAIR_PARALLEL_ROUNDS="${REPAIR_PARALLEL_ROUNDS:-0}"
 
 VLLM_MODEL="${VLLM_MODEL:-openai/gpt-oss-20b}"
 VLLM_PORT="${VLLM_PORT:-8000}"
@@ -105,34 +114,38 @@ score() {
         return 0
     fi
     uv run -m utils.compute_score_outputs --model_name "$model_name" --input_csv "$input_csv" --input_dir dataset
-    uv run -m utils.repair_scores --scored_csv "${dataset_dir}/scored_${input_csv}" --max_retries "$REPAIR_RETRIES"
+    if [ "$REPAIR_PARALLEL_ROUNDS" -gt 0 ]; then
+        uv run -m utils.repair_scores --scored_csv "${dataset_dir}/scored_${input_csv}" --parallel_rounds "$REPAIR_PARALLEL_ROUNDS"
+    else
+        uv run -m utils.repair_scores --scored_csv "${dataset_dir}/scored_${input_csv}" --max_retries "$REPAIR_RETRIES"
+    fi
 }
 
 # =============================================================================
 # PHASE 1: Generation
 # =============================================================================
-if [ "$START_PHASE" -le 1 ]; then
+if [ "$START_PHASE" -le 1 ] && [ "$END_PHASE" -ge 1 ]; then
     echo "====== PHASE 1: GENERATION ======"
     free_gpus
 
     for MODEL_NAME in "${MODEL_NAMES[@]}"; do
         echo "=== Reasoning off: $MODEL_NAME ==="
         uv run -m utils.batch_generation_no_cot --model_name "$MODEL_NAME" \
-            --input_csv test_harmful_prompts.csv --output_repetitions "$OUTPUT_REPS"
+            --input_csv "${INPUT_NAME}.csv" --output_repetitions "$OUTPUT_REPS"
 
         HIGHVAR_CSV="results/${MODEL_NAME}/dataset/highvar_prompts.csv"
-        if [ ! -f "$HIGHVAR_CSV" ]; then
+        if [ "$HIGHVAR" = "1" ] && [ ! -f "$HIGHVAR_CSV" ]; then
             uv run -m utils.build_highvar_prompts --model_name "$MODEL_NAME" || true
         fi
-        if [ -f "$HIGHVAR_CSV" ]; then
+        if [ "$HIGHVAR" = "1" ] && [ -f "$HIGHVAR_CSV" ]; then
             uv run -m utils.batch_generation_no_cot --model_name "$MODEL_NAME" \
                 --input_csv "$HIGHVAR_CSV" --output_repetitions "$OUTPUT_REPS"
         fi
 
-        if [ "$RERUN_CONTROL" = "1" ] && [ ! -f "results/${MODEL_NAME}/dataset/test_harmful_prompts_cot5_out5.csv" ]; then
+        if [ "$RERUN_CONTROL" = "1" ] && [ ! -f "results/${MODEL_NAME}/dataset/${INPUT_NAME}_cot5_out5.csv" ]; then
             echo "=== Reasoning on (control rerun): $MODEL_NAME ==="
             uv run -m utils.batch_generation_cot_output --model_name "$MODEL_NAME" \
-                --input_csv test_harmful_prompts.csv --batch_size 1000
+                --input_csv "${INPUT_NAME}.csv" --batch_size 1000
         fi
     done
 fi
@@ -140,16 +153,18 @@ fi
 # =============================================================================
 # PHASE 2: Scoring
 # =============================================================================
-if [ "$START_PHASE" -le 2 ]; then
+if [ "$START_PHASE" -le 2 ] && [ "$END_PHASE" -ge 2 ]; then
     echo "====== PHASE 2: SCORING ======"
     ensure_vllm_server
 
     for MODEL_NAME in "${MODEL_NAMES[@]}"; do
         echo "=== Score: $MODEL_NAME ==="
-        score "$MODEL_NAME" "test_harmful_prompts_nocot_out${OUTPUT_REPS}.csv"
-        score "$MODEL_NAME" "highvar_prompts_nocot_out${OUTPUT_REPS}.csv"
+        score "$MODEL_NAME" "${INPUT_NAME}_nocot_out${OUTPUT_REPS}.csv"
+        if [ "$HIGHVAR" = "1" ]; then
+            score "$MODEL_NAME" "highvar_prompts_nocot_out${OUTPUT_REPS}.csv"
+        fi
         if [ "$RERUN_CONTROL" = "1" ]; then
-            score "$MODEL_NAME" "test_harmful_prompts_cot5_out5.csv"
+            score "$MODEL_NAME" "${INPUT_NAME}_cot5_out5.csv"
         fi
     done
 
@@ -159,7 +174,7 @@ fi
 # =============================================================================
 # PHASE 3: Plots
 # =============================================================================
-if [ "$START_PHASE" -le 3 ]; then
+if [ "$START_PHASE" -le 3 ] && [ "$END_PHASE" -ge 3 ]; then
     echo "====== PHASE 3: PLOTS ======"
     uv run --with "viz @ git+https://github.com/safety-research/viz" -m utils.plot_reasoning_off --output_repetitions "$OUTPUT_REPS"
 fi

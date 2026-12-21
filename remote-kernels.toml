@@ -1,0 +1,25 @@
+# remote-kernels configuration (RunPod). Full template:
+#   <plugin>/scripts/bootstrap.sh config-template --runtime runpod
+default-runtime = "runpod"
+name = "reasoning-manipulation"
+
+# Limit for each Claude session, in dollars. A backstop, not a target.
+budget-cap = 40.0
+
+# uv builds the project environment on the pod.
+startup-commands = ["curl -LsSf https://astral.sh/uv/install.sh | sh"]
+
+[env]
+HF_HOME = "/root/hf"
+PYTHONUNBUFFERED = "1"
+
+[runpod]
+# The pod deletes itself when no session contacts it. Results come back with download().
+cleanup = "terminate"
+gpu-type-ids = ["NVIDIA H100 80GB HBM3", "NVIDIA H100 PCIe", "NVIDIA A100-SXM4-80GB", "NVIDIA A100 80GB PCIe"]
+gpu-count = 1
+# Four models (approximately 60 GB) and the Python environment, all on the pod disk.
+container-disk-gb = 200
+volume-gb = 0
+workdir = "/root/work"
+cloud-type = "SECURE"

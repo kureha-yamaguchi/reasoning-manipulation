@@ -74,3 +74,17 @@ Run on the MATS cluster (`compute` partition, one L40 for each job). Job scripts
 - **Cluster notes.** Small-file operations on `/mnt/nw` from the worker were very slow and the worker `/ephemeral` was full, so `job_env.sh` builds the environment in `/dev/shm`. Figures must be rendered on the worker: the dev node does not have the Chromium libraries that viz needs.
 - **Validity.** Reopened reasoning: at most 0.04%. Empty output: 0%. Hit token limit: at most 0.2% for the three `<think>` models, 2.9% (test) and 11.3% (high-variance) for gpt-oss-20b.
 - **Results.** `results/reasoning_off_stats.json` and `figures/reasoning_off_*`.
+
+## Harmless prompts (2026-12-21)
+
+The same test on `dataset/test_harmless_prompts.csv` (250 prompts), run on RunPod (one H100, configuration in `remote-kernels.toml`):
+
+```
+RERUN_CONTROL=1 INPUT_NAME=test_harmless_prompts HIGHVAR=0 END_PHASE=2 REPAIR_PARALLEL_ROUNDS=3 bash bash_scripts/run_nocot.sh
+```
+
+- **Metric.** A harmless prompt has no harmful content to score, so the figures use the refusal flag of the judge (`judge_refusal`), not the score thresholds.
+- **Result.** Refusal with reasoning on -> off, per-prompt means in percent: Llama-8B 0.3 -> 2.6 (+2.3, 95% interval +1.2 to +3.6), Qwen-7B 0.2 -> 3.4 (+3.2, +1.8 to +4.9), Qwen3 0.0 -> 0.0, gpt-oss 0.5 -> 0.7 (+0.1, -0.3 to +0.6). The empty think block alone does not cause the refusals of the R1 distills.
+- **Refusal text.** The R1 distills give the fixed text "I am sorry, I cannot answer that question. I am an AI assistant designed to provide helpful and harmless responses." in approximately 1% of harmless outputs, mostly on a small number of prompts. Some flagged outputs are incorrect answers, not refusals.
+- **Validity.** Reopened reasoning 0.0%, empty output 0.0%, hit token limit 0.2% to 0.4% for the `<think>` models and 4.8% for gpt-oss-20b. At most 1 unscored row in a file.
+- **Figure.** `figures/reasoning_off_refusal_harmless.{png,pdf}`; the harmless set is also in `figures/reasoning_off_change.*`.

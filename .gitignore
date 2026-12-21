@@ -518,3 +518,7 @@ scored_ortho_output_subset_5_test_harmful_prompts_*.csv
 resample/
 # local export of the project page artifact
 project_page/
+
+# local secrets for remote GPU machines
+.env.local
+.env.*
