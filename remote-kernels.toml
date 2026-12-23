@@ -4,7 +4,7 @@ default-runtime = "runpod"
 name = "reasoning-manipulation"
 
 # Limit for each Claude session, in dollars. A backstop, not a target.
-budget-cap = 40.0
+budget-cap = 400.0
 
 # uv builds the project environment on the pod.
 startup-commands = ["curl -LsSf https://astral.sh/uv/install.sh | sh"]
