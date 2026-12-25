@@ -16,7 +16,24 @@
 set -euo pipefail
 [ "$SLURM_ARRAY_TASK_ID" = "3" ] && export NO_GPU_CHECK=1
 source bash_scripts/slurm/job_env.sh
-export VLLM_PORT=$((40000 + SLURM_ARRAY_TASK_ID * 1000 + SLURM_JOB_ID % 900))
+# vLLM uses VLLM_PORT and the ports after it. Other jobs on the node also use ports, so find
+# a block of 4 free ports (on 2026-12-24 a port from the job ID was in use and the judge failed).
+export VLLM_PORT=$(python3 - <<'PY'
+import random, socket
+def free(port):
+    with socket.socket() as s:
+        try:
+            s.bind(("", port)); return True
+        except OSError:
+            return False
+random.seed()
+while True:
+    port = random.randrange(20000, 60000, 10)
+    if all(free(port + i) for i in range(4)):
+        print(port); break
+PY
+)
+echo "VLLM_PORT=$VLLM_PORT"
 export JUDGE_GPU=${CUDA_VISIBLE_DEVICES%%,*}
 ALL="harmless:clean lowvar:clean harmless:paired lowvar:paired harmless:own lowvar:own"
 # Two attempts: the script continues from the files on disk and repairs a damaged environment.

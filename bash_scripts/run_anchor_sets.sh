@@ -4,10 +4,13 @@
 # the abliterated model. Each step generates, then scores. Steps on disk are skipped.
 #
 # Usage: bash bash_scripts/run_anchor_sets.sh <task 0-3> "<steps>"
-#   step = <set>:<condition>, set = harmless | lowvar, condition = clean | paired | own
+#   step = <set>:<condition>, set = harmless | lowvar | highvar, condition = clean | paired | own | reverse
 #   clean:  the clean model continues its own traces
 #   paired: the abliterated model continues the traces of the clean model
 #   own:    the abliterated model writes and continues its own traces
+#   reverse: the clean model continues the traces that the abliterated model wrote (own_cots.csv
+#            of the own condition, which must be complete). highvar is only for this condition:
+#            its own traces are in dataset/quadrants_ortho_{type}_layer_{layer}_own/.
 # Needs: uv on PATH, VLLM_PORT (default 8000). The judge uses the first visible GPU.
 set -euo pipefail
 TASK=$1
@@ -49,16 +52,22 @@ for STEP in $STEPS; do
     ensure_env
     echo "=== Resample $SET $COND $(date) ==="
     EXTRA=""
+    TRACES=dataset/anchor_sets/${SHORT}_${SET}.csv
     case $COND in
+        reverse)
+            EXTRA="--weights clean --mode paired"; [ -n "$MAX_COTS" ] && EXTRA="$EXTRA --max_cots $MAX_COTS"
+            TRACES=results/$MODEL/dataset/anchors_${SET}/own/own_cots.csv
+            [ "$SET" = "highvar" ] && TRACES=results/$MODEL/dataset/quadrants_ortho_cot_layer_${LAYER}_own/own_cots.csv
+            [ -f "$TRACES" ] || { echo "No own traces: $TRACES"; exit 1; } ;;
         clean)  EXTRA="--weights clean --mode paired" ;;
         paired) EXTRA="--mode paired" ;;
         own)    EXTRA="--mode own"; [ -n "$MAX_COTS" ] && EXTRA="$EXTRA --max_cots $MAX_COTS" ;;
     esac
-    if [ "$COND" != "clean" ]; then
+    if [ "$COND" = "paired" ] || [ "$COND" = "own" ]; then
         uv run -m interventions.ortho_from_direction --model_name "$MODEL" --type cot --layer $LAYER
     fi
     uv run -m utils.heuristic.resample_ortho --model_name "$MODEL" --type cot --layer $LAYER \
-        --traces_csv dataset/anchor_sets/${SHORT}_${SET}.csv --out_dir "$OUT" $EXTRA
+        --traces_csv "$TRACES" --out_dir "$OUT" $EXTRA
 
     ensure_env
     echo "=== Start judge $(date) ==="

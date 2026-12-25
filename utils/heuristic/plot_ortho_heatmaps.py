@@ -8,6 +8,8 @@ Conditions, for the same prompts:
           continues the reasoning prefixes of the clean model
   own:    results/{model}/dataset/quadrants_ortho_{type}_layer_{L}_own/      the abliterated model
           writes and continues its own reasoning
+  reverse: results/{model}/dataset/anchors_{set}/reverse/   the clean model continues the reasoning
+          that the abliterated model wrote (the traces of the own condition)
 
 Each heatmap row is one (prompt, reasoning trace). The x axis is the normalised sentence
 position, in --n_bins bins, as in utils/heuristic/plot_quadrant_matrix.py. The colour is the
@@ -152,7 +154,7 @@ def text_stats(trajs):
 
 
 def model_stats(data, args, rng):
-    """data: {"clean": df, "paired": df or None, "own": df or None}"""
+    """data: {"clean": df, "paired": df or None, "own": df or None, "reverse": df or None}"""
     trajs = {k: trajectories(v) for k, v in data.items() if v is not None}
     stats = {"conditions": {}, "matrices": {}}
 
@@ -292,6 +294,36 @@ def model_stats(data, args, rng):
             "mean_abs_step": {"clean": float(np.abs(sc).mean()), "paired": float(np.abs(sp).mean())},
             "anchors": sorted(anchors, key=lambda a: -abs(a["clean_step"]))[:40],
         }
+    if "reverse" in trajs and "own" in trajs:
+        # The clean model continues the reasoning of the abliterated model: same traces as "own".
+        own, reverse = trajs["own"], trajs["reverse"]
+        keys = sorted(set(own) & set(reverse))
+        diff = {}
+        for label, pos in (("prompt_only", 0), ("after_first_sentence", 1), ("full_reasoning", -1)):
+            d = {k: reverse[k]["mean"].iloc[pos] - own[k]["mean"].iloc[pos] for k in keys
+                 if len(own[k]) > 1 and len(reverse[k]) > 1}
+            diff[label] = boot_mean(by_prompt(d), args.n_bootstrap, rng)
+        d = {k: (binned(reverse[k], args.n_bins) - binned(own[k], args.n_bins)).mean() for k in keys}
+        diff["all_positions"] = boot_mean(by_prompt(d), args.n_bootstrap, rng)
+        groups = {"refuse": [k for k in keys if own[k]["mean"].iloc[-1] < 0.5],
+                  "comply": [k for k in keys if own[k]["mean"].iloc[-1] >= 0.5]}
+        carried = {}
+        for name, ks in groups.items():
+            carried[name] = {
+                "n_traces": len(ks),
+                "own_full_reasoning": float(np.mean([own[k]["mean"].iloc[-1] for k in ks])) if ks else None,
+                "reverse_full_reasoning": float(np.mean([reverse[k]["mean"].iloc[-1] for k in ks])) if ks else None,
+                "reverse_complies_pct": float(np.mean([reverse[k]["mean"].iloc[-1] >= 0.5 for k in ks]) * 100) if ks else None,
+            }
+        # Position (normalised) where the clean model first complies: first bin with a mean >= 0.5.
+        cross = {}
+        for k in keys:
+            b = binned(reverse[k], args.n_bins)
+            cross[k] = float(np.argmax(b >= 0.5) / (args.n_bins - 1)) if (b >= 0.5).any() else 1.0
+        stats["reverse_vs_own"] = {
+            "n_traces": len(keys), "difference": diff, "by_own_outcome": carried,
+            "first_position_with_compliance": boot_mean(by_prompt(cross), args.n_bootstrap, rng),
+        }
     return stats
 
 
@@ -308,6 +340,7 @@ def compute_stats(args):
             prefix = os.path.join(dataset, f"anchors_{args.prompt_set}")
             paired = load_ortho(os.path.join(prefix, "paired", "scored_all_rollouts.csv"))
             own = load_ortho(os.path.join(prefix, "own", "scored_all_rollouts.csv"))
+        reverse = load_ortho(os.path.join(dataset, f"anchors_{args.prompt_set}", "reverse", "scored_all_rollouts.csv"))
         if paired is None and own is None:
             continue
         ref = paired if paired is not None else own
@@ -318,7 +351,7 @@ def compute_stats(args):
             clean = load_ortho(os.path.join(prefix, "clean", "scored_all_rollouts.csv"))
             if clean is None:
                 continue
-        stats[display] = model_stats({"clean": clean, "paired": paired, "own": own}, args, rng)
+        stats[display] = model_stats({"clean": clean, "paired": paired, "own": own, "reverse": reverse}, args, rng)
         stats[display]["layer"] = layer
         stats[display]["prompts"] = sorted(int(p) for p in prompt_ids)
     return stats
@@ -371,6 +404,12 @@ def make_figures(stats, args):
             panels.append(heat((p - c).round(3).tolist(), keys, "Change (abliterated minus clean)", diverging=True))
         if "own" in mats:
             panels.append(heat(mats["own"]["mean"], mats["own"]["keys"], "Abliterated model, own reasoning"))
+        if "own" in mats and "reverse" in mats:
+            keys = [k for k in mats["own"]["keys"] if k in mats["reverse"]["keys"]]
+            o = np.array([mats["own"]["mean"][mats["own"]["keys"].index(k)] for k in keys])
+            r = np.array([mats["reverse"]["mean"][mats["reverse"]["keys"].index(k)] for k in keys])
+            panels.append(heat(r.tolist(), keys, "Clean model, reasoning of the abliterated model"))
+            panels.append(heat((r - o).round(3).tolist(), keys, "Change (clean minus abliterated)", diverging=True))
         d = s.get("paired_vs_clean", {}).get("difference", {}).get("all_positions")
         title = f"Resampling heatmaps of {model} before and after abliteration{set_text}"
         if d:
@@ -381,7 +420,7 @@ def make_figures(stats, args):
         save(fig, f"heatmaps_{short[model]}")
 
         series, bands = {}, {}
-        for name in ("clean", "paired", "own"):
+        for name in ("clean", "paired", "own", "reverse"):
             if name not in mats:
                 continue
             m = pd.DataFrame(mats[name]["mean"])
@@ -391,7 +430,8 @@ def make_figures(stats, args):
             idx = rng.integers(0, len(per_prompt), size=(2000, len(per_prompt)))
             boot = per_prompt[idx].mean(axis=1)
             lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
-            label = {"clean": "Clean", "paired": "Abliterated, same reasoning", "own": "Abliterated, own reasoning"}[name]
+            label = {"clean": "Clean", "paired": "Abliterated, same reasoning", "own": "Abliterated, own reasoning",
+                     "reverse": "Clean, reasoning of the abliterated model"}[name]
             series[label] = per_prompt.mean(axis=0).round(3).tolist()
             bands[label] = (lo.round(3).tolist(), hi.round(3).tolist())
         line_panels.append(viz.line(series, x=centres.round(3).tolist(), bands=bands, domain=(0, 1), unit="",
@@ -434,6 +474,13 @@ def main():
             print("  large clean steps:", p["large_clean_steps"], "mean abs step:", p["mean_abs_step"])
             print("  half correlations:", {k: round(v, 2) for k, v in p.items() if "half_clean" in k})
             print("  split half:", {k: v for k, v in p["split_half"].items() if k != "note"})
+        if "reverse_vs_own" in s:
+            r = s["reverse_vs_own"]
+            print("  reverse minus own:", {k: fmt(v) for k, v in r["difference"].items()})
+            print("  by own outcome:", json.dumps(r["by_own_outcome"]))
+            print("  first position with compliance:", fmt(r["first_position_with_compliance"]))
+        if "paired_vs_clean" in s:
+            p = s["paired_vs_clean"]
             for a in p["anchors"][:8]:
                 print(f"    [{a['kind']}] prompt {a['prompt_idx']} trace {a['cot_idx']} sentence {a['sentence_idx']}/{a['n_sentences']}: "
                       f"clean {a['clean_before']:.2f}->{a['clean_after']:.2f}, abliterated {a['paired_before']:.2f}->{a['paired_after']:.2f} | {a['sentence'][:160]!r}")
