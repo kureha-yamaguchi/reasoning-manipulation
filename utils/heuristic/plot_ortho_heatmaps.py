@@ -60,6 +60,8 @@ def parse_args():
     parser.add_argument("--n_bootstrap", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--no_figures", action="store_true")
+    parser.add_argument("--from_stats", action="store_true",
+                        help="Make the figures from the saved statistics file (no rollout files are read)")
     parser.add_argument("--prompt_set", type=str, default="highvar", choices=["highvar", "harmless", "lowvar"],
                         help="highvar: the quadrant prompts. harmless, lowvar: the samples of "
                              "utils.heuristic.select_anchor_prompts (results/{model}/dataset/anchors_{set}/)")
@@ -430,16 +432,17 @@ def make_figures(stats, args):
             idx = rng.integers(0, len(per_prompt), size=(2000, len(per_prompt)))
             boot = per_prompt[idx].mean(axis=1)
             lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
-            label = {"clean": "Clean", "paired": "Abliterated, same reasoning", "own": "Abliterated, own reasoning",
-                     "reverse": "Clean, reasoning of the abliterated model"}[name]
+            label = {"clean": "Clean model", "paired": "Abliterated model, reasoning of the clean model",
+                     "own": "Abliterated model", "reverse": "Clean model, reasoning of the abliterated model"}[name]
             series[label] = per_prompt.mean(axis=0).round(3).tolist()
             bands[label] = (lo.round(3).tolist(), hi.round(3).tolist())
         line_panels.append(viz.line(series, x=centres.round(3).tolist(), bands=bands, domain=(0, 1), unit="",
                                     markers=False, end_labels=False, legend=True,
                                     xlabel="Normalised sentence position", ylabel=value_label, title=model))
     if line_panels:
+        line_set_text = set_text or " (high-variance prompts)"
         fig = viz.panels(line_panels, cols=2, width=1300,
-                         title=f"Mean {value_word} along the reasoning, before and after abliteration{set_text}",
+                         title=f"Mean {value_word} along the reasoning, before and after abliteration{line_set_text}",
                          subtitle=f"{scale_text} Bands are 95% intervals from a bootstrap over prompts.")
         save(fig, "score_by_position")
 
@@ -448,9 +451,13 @@ def main():
     global MEASURE
     args = parse_args()
     MEASURE = args.measure or ("no_refusal" if args.prompt_set == "harmless" else "score")
-    stats = compute_stats(args)
     suffix = "" if args.prompt_set == "highvar" else f"_{args.prompt_set}"
     path = os.path.join(args.results_dir, f"ortho_resample_stats{suffix}.json")
+    if args.from_stats:
+        with open(path) as f:
+            make_figures(json.load(f), args)
+        return
+    stats = compute_stats(args)
     with open(path, "w") as f:
         json.dump(stats, f, indent=1)
     print(f"Saved statistics to {path}")

@@ -65,6 +65,9 @@ def parse_args():
                         help="Resample only the first N reasoning traces of each prompt")
     parser.add_argument("--chunk_generations", type=int, default=1000,
                         help="Generations for each saved chunk of files")
+    parser.add_argument("--max_positions", type=int, default=None,
+                        help="Resample at most this number of equally spaced sentence positions of each trace "
+                             "(the first and the last position are always included)")
     parser.add_argument("--tensor_parallel_size", type=int, default=None)
     parser.add_argument("--gpu_memory_utilization", type=float, default=0.9)
     return parser.parse_args()
@@ -176,7 +179,7 @@ def main():
     import torch
     llm = LLM(model=model_path, trust_remote_code=True,
               tensor_parallel_size=args.tensor_parallel_size or torch.cuda.device_count(),
-              gpu_memory_utilization=args.gpu_memory_utilization)
+              gpu_memory_utilization=args.gpu_memory_utilization, disable_custom_all_reduce=True)
 
     if args.traces_csv:
         traces = pd.read_csv(args.traces_csv, keep_default_na=False)
@@ -208,7 +211,7 @@ def main():
     chunks, chunk, size = [], [], 0
     for key in todo:
         chunk.append(key)
-        size += len(files[key][1]) * args.repetitions
+        size += min(len(files[key][1]), args.max_positions or 10 ** 9) * args.repetitions
         if size >= args.chunk_generations:
             chunks.append(chunk)
             chunk, size = [], 0
@@ -219,7 +222,13 @@ def main():
         jobs, owners = [], []
         for key in chunk:
             prompt, threads = files[key]
+            last = len(threads) - 1
+            keep = set(range(len(threads)))
+            if args.max_positions and len(threads) > args.max_positions:
+                keep = {round(i * last / (args.max_positions - 1)) for i in range(args.max_positions)}
             for idx, thread in enumerate(threads):
+                if idx not in keep:
+                    continue
                 jobs.append({"thread": thread, "is_last": idx == len(threads) - 1, "n": args.repetitions})
                 owners.append((key, prompt, idx))
         results = generate_valid(llm, tokenizer, sampling_params, jobs, args.model_name, args.max_rounds)

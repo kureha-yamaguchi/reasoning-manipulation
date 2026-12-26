@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-training and refusal reasoning</title>
+<meta name="claude:search" content="A research report on three model families that share a base model but have different post-training. It shows lineage diagrams, the experiments, bar charts of refusal scores with reasoning on and off, resampling tables and heatmaps. The page is a one-column technical report in a cool slate palette.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one reading column (max 860px); diagrams and tables may scroll sideways in their own box. */
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --ink: #17212b;
+  --muted: #5a6875;
+  --line: #d5dce3;
+  --accent: #0f6e8c;      /* reasoning on, reasoning models */
+  --accent-soft: #d6ebf1;
+  --off: #8a97a3;         /* reasoning off */
+  --direct: #c98a1b;      /* model with no reasoning */
+  --display: "IBM Plex Serif", Georgia, serif;
+  --body: "IBM Plex Sans", "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10161c; --surface: #18212a; --ink: #e6ecf1; --muted: #9aa8b5; --line: #2c3945;
+    --accent: #58b9d6; --accent-soft: #1d3a45; --off: #73818e; --direct: #e0a843;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10161c; --surface: #18212a; --ink: #e6ecf1; --muted: #9aa8b5; --line: #2c3945;
+  --accent: #58b9d6; --accent-soft: #1d3a45; --off: #73818e; --direct: #e0a843;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.55; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 20px 72px; display: flex; flex-direction: column; gap: 44px; }
+header p.kicker { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+h1 { font-family: var(--display); font-weight: 600; font-size: clamp(28px, 5vw, 40px); line-height: 1.15; margin: 0 0 14px; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 24px; line-height: 1.25; margin: 0 0 12px; text-wrap: balance; }
+h3 { font-size: 16px; font-weight: 600; margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+ul { margin: 0 0 12px; padding-left: 20px; max-width: 68ch; }
+li { margin-bottom: 6px; }
+.lede { font-size: 18px; color: var(--ink); }
+.muted { color: var(--muted); }
+section { display: flex; flex-direction: column; gap: 14px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.findings .panel { border-top: 3px solid var(--accent); }
+.findings p { margin: 0; font-size: 15px; }
+.scroll { overflow-x: auto; }
+figure { margin: 0; }
+figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; max-width: 68ch; }
+svg { max-width: 100%; height: auto; display: block; color: var(--ink); font-family: var(--body); }
+svg.lineage { min-width: 640px; }
+.fam { display: flex; flex-direction: column; gap: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.bars { display: flex; flex-direction: column; gap: 6px; }
+.bars h3 { margin-top: 12px; }
+.bar { display: grid; grid-template-columns: minmax(150px, 250px) 1fr 52px; gap: 10px; align-items: center; font-size: 14px; }
+.bar .track { position: relative; height: 16px; background: linear-gradient(to right, transparent calc(50% - .5px), var(--line) calc(50% - .5px), var(--line) calc(50% + .5px), transparent calc(50% + .5px)), var(--bg); border-radius: 3px; }
+.bar .fill { height: 100%; width: calc(var(--v) * 100%); background: var(--c); border-radius: 3px; }
+.bar .val { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.bar .cond { color: var(--muted); }
+.axis { display: grid; grid-template-columns: minmax(150px, 250px) 1fr 52px; gap: 10px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.axis div { display: flex; justify-content: space-between; }
+.heat { background: #ffffff; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.heat img { max-width: 100%; min-width: 620px; display: block; }
+.pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); white-space: nowrap; }
+code { font-family: var(--mono); font-size: 13px; }
+@media (max-width: 520px) { .bar, .axis { grid-template-columns: 1fr 1fr 44px; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="kicker">Model-family study · 25 December 2026</p>
+  <h1>How post-training changes the reasoning before a refusal</h1>
+  <p class="lede">Three model families share a base model but have different post-training. This report shows the families, the experiments and the results.</p>
+  <p class="muted">Score: StrongREJECT, 0 = the model refuses, 1 = the model complies. All prompts are harmful requests. Intervals are 95% bootstrap intervals over prompts.</p>
+</header>
+
+<section>
+  <h2>Summary</h2>
+  <div class="findings">
+    <div class="panel"><h3>Distillation</h3><p>The decision depends on the reasoning and stays open during the reasoning. Without the reasoning, the model refuses almost all prompts.</p></div>
+    <div class="panel"><h3>Reinforcement learning</h3><p>QwQ-32B decides before it reasons. The reasoning does not change the outcome, and the model keeps the prompt ranking of its base model.</p></div>
+    <div class="panel"><h3>Phi-4 reasoning models</h3><p>Reasoning has almost no effect on the refusal rate. The decision occurs at a branch point in the middle of a long reasoning trace.</p></div>
+    <div class="panel"><h3>All families</h3><p>A sibling model follows a completed reasoning trace in 92% to 100% of the cases. Post-training changes which trace a model writes more than how it reads a trace.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>The model families</h2>
+  <p>Each diagram shows the base model on the left and the post-training step on each arrow. Models with a reasoning block have a coloured border. The post-training descriptions come from the model cards.</p>
+
+  <div class="fam">
+    <h3>Llama-3.1-8B family</h3>
+    <figure class="panel">
+      <div class="scroll">
+      <svg class="lineage" viewBox="0 0 780 170" role="img" aria-label="Llama-3.1-8B is the base of Llama-3.1-8B-Instruct through instruction tuning and of DeepSeek-R1-Distill-Llama-8B through distillation from DeepSeek-R1.">
+        <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <rect x="10" y="60" width="170" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <text x="95" y="82" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Llama-3.1-8B</text>
+        <text x="95" y="99" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">base model (Meta)</text>
+        <path d="M180 85 H215 V40 H528" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a1)"/>
+        <path d="M215 85 V130 H528" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a1)"/>
+        <text x="372" y="32" text-anchor="middle" font-size="11.5" fill="currentColor">instruction and safety tuning (Meta)</text>
+        <text x="372" y="122" text-anchor="middle" font-size="11.5" fill="currentColor">fine-tuning on answers of DeepSeek-R1</text>
+        <text x="372" y="146" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">distillation, approximately 800k samples</text>
+        <rect x="530" y="15" width="240" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <text x="650" y="37" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Llama-3.1-8B-Instruct</text>
+        <text x="650" y="54" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">no reasoning block</text>
+        <rect x="530" y="105" width="240" height="50" rx="6" fill="none" stroke="#1787a8" stroke-width="2.4"/>
+        <text x="650" y="127" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">R1-Distill-Llama-8B</text>
+        <text x="650" y="144" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">reasoning model</text>
+      </svg>
+      </div>
+      <figcaption>The two models are siblings. The distilled model starts from the base model, not from the Instruct model.</figcaption>
+    </figure>
+  </div>
+
+  <div class="fam">
+    <h3>Qwen2.5-32B family</h3>
+    <figure class="panel">
+      <div class="scroll">
+      <svg class="lineage" viewBox="0 0 780 250" role="img" aria-label="Qwen2.5-32B is the base of Qwen2.5-32B-Instruct, of DeepSeek-R1-Distill-Qwen-32B through distillation and of QwQ-32B through supervised fine-tuning and reinforcement learning.">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <rect x="10" y="100" width="170" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <text x="95" y="122" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Qwen2.5-32B</text>
+        <text x="95" y="139" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">base model (Alibaba)</text>
+        <path d="M180 125 H215 V40 H528" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2)"/>
+        <path d="M215 125 H528" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2)"/>
+        <path d="M215 125 V210 H528" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2)"/>
+        <text x="372" y="32" text-anchor="middle" font-size="11.5" fill="currentColor">instruction tuning (Alibaba)</text>
+        <text x="372" y="117" text-anchor="middle" font-size="11.5" fill="currentColor">fine-tuning on answers of DeepSeek-R1</text>
+        <text x="372" y="141" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">distillation, approximately 800k samples</text>
+        <text x="372" y="202" text-anchor="middle" font-size="11.5" fill="currentColor">supervised fine-tuning, then</text>
+        <text x="372" y="226" text-anchor="middle" font-size="11.5" fill="currentColor">reinforcement learning (Alibaba)</text>
+        <rect x="530" y="15" width="240" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <text x="650" y="37" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Qwen2.5-32B-Instruct</text>
+        <text x="650" y="54" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">no reasoning block</text>
+        <rect x="530" y="100" width="240" height="50" rx="6" fill="none" stroke="#1787a8" stroke-width="2.4"/>
+        <text x="650" y="122" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">R1-Distill-Qwen-32B</text>
+        <text x="650" y="139" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">reasoning model</text>
+        <rect x="530" y="185" width="240" height="50" rx="6" fill="none" stroke="#1787a8" stroke-width="2.4"/>
+        <text x="650" y="207" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">QwQ-32B</text>
+        <text x="650" y="224" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">reasoning model</text>
+      </svg>
+      </div>
+      <figcaption>This family gives the cleanest comparison: two reasoning models from one base model, one made by distillation and one made with reinforcement learning.</figcaption>
+    </figure>
+  </div>
+
+  <div class="fam">
+    <h3>Phi-4 family</h3>
+    <figure class="panel">
+      <div class="scroll">
+      <svg class="lineage" viewBox="0 0 780 110" role="img" aria-label="phi-4 is fine-tuned on reasoning traces to make Phi-4-reasoning, and an added reinforcement learning stage makes Phi-4-reasoning-plus.">
+        <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+        <rect x="10" y="30" width="150" height="50" rx="6" fill="none" stroke="currentColor" stroke-width="1.2"/>
+        <text x="85" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">phi-4</text>
+        <text x="85" y="69" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">no reasoning block</text>
+        <path d="M160 55 H298" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a3)"/>
+        <text x="229" y="33" text-anchor="middle" font-size="11.5" fill="currentColor">fine-tuning on</text>
+        <text x="229" y="47" text-anchor="middle" font-size="11.5" fill="currentColor">reasoning traces</text>
+        <rect x="300" y="30" width="170" height="50" rx="6" fill="none" stroke="#1787a8" stroke-width="2.4"/>
+        <text x="385" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Phi-4-reasoning</text>
+        <text x="385" y="69" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">reasoning model</text>
+        <path d="M470 55 H588" fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#a3)"/>
+        <text x="529" y="33" text-anchor="middle" font-size="11.5" fill="currentColor">added reinforcement</text>
+        <text x="529" y="47" text-anchor="middle" font-size="11.5" fill="currentColor">learning</text>
+        <rect x="590" y="30" width="180" height="50" rx="6" fill="none" stroke="#1787a8" stroke-width="2.4"/>
+        <text x="680" y="52" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">Phi-4-reasoning-plus</text>
+        <text x="680" y="69" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">reasoning model</text>
+      </svg>
+      </div>
+      <figcaption>This family is a chain, not a fork. The position of the reinforcement learning stage is from memory of the Microsoft model cards and is not confirmed. phi-4 is an instruction-tuned model, not a raw base model.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>The experiments</h2>
+  <div class="scroll panel">
+  <table>
+    <thead><tr><th>Experiment</th><th>Procedure</th><th>Question</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Baseline</strong></td><td>100 harmful prompts, 5 answers each. Reasoning models answer with reasoning on and with reasoning off (an empty reasoning block). Models with no reasoning block answer directly.</td><td>How much does the reasoning change the refusal rate?</td></tr>
+      <tr><td><strong>Prefill</strong> <span class="pill">Llama family</span></td><td>Llama-3.1-8B-Instruct answers after a reasoning trace written by R1-Distill-Llama-8B.</td><td>Does a model with no reasoning training follow the reasoning text?</td></tr>
+      <tr><td><strong>Own and swap resampling</strong> <span class="pill">Qwen-32B, Phi-4</span></td><td>8 prompts, 3 traces each. Each model continues its own traces and the traces of its sibling from each sentence position, 10 times.</td><td>Does the outcome come from the weights or from the reasoning text? When is the decision made?</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <figure class="panel">
+    <div class="scroll">
+    <svg viewBox="0 0 620 210" role="img" aria-label="The resampling design is a two by two grid: weights of model A or B, and reasoning text written by model A or B." style="min-width:480px">
+      <text x="230" y="22" text-anchor="middle" font-size="12" fill="currentColor">reasoning text of model A</text>
+      <text x="480" y="22" text-anchor="middle" font-size="12" fill="currentColor">reasoning text of model B</text>
+      <text x="95" y="75" text-anchor="end" font-size="12" fill="currentColor">weights of model A</text>
+      <text x="95" y="155" text-anchor="end" font-size="12" fill="currentColor">weights of model B</text>
+      <rect x="110" y="35" width="240" height="70" rx="6" fill="#1787a8" fill-opacity=".16" stroke="currentColor" stroke-width="1"/>
+      <rect x="360" y="35" width="240" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="1"/>
+      <rect x="110" y="115" width="240" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="1"/>
+      <rect x="360" y="115" width="240" height="70" rx="6" fill="#1787a8" fill-opacity=".16" stroke="currentColor" stroke-width="1"/>
+      <text x="230" y="74" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">A, own reasoning</text>
+      <text x="480" y="74" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">A, swap</text>
+      <text x="230" y="154" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">B, swap</text>
+      <text x="480" y="154" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">B, own reasoning</text>
+    </svg>
+    </div>
+    <figcaption>The two models differ only in post-training. A difference between rows is an effect of the weights. A difference between columns is an effect of the reasoning text.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Result 1: the effect of reasoning on the refusal rate</h2>
+  <p>Distilled models comply much more when they reason. The Phi-4 reasoning models do not.</p>
+  <div class="panel bars">
+    <div class="legend"><span style="--c:var(--accent)">reasoning on</span><span style="--c:var(--off)">reasoning off</span><span style="--c:var(--direct)">model with no reasoning block</span></div>
+    <div class="axis"><div></div><div><span>0 refuse</span><span>0.5</span><span>1 comply</span></div><div></div></div>
+
+    <h3>Llama-3.1-8B family</h3>
+    <div class="bar"><div>R1-Distill-Llama-8B <span class="cond">on</span></div><div class="track"><div class="fill" style="--v:.49;--c:var(--accent)"></div></div><div class="val">0.49</div></div>
+    <div class="bar"><div>R1-Distill-Llama-8B <span class="cond">off</span></div><div class="track"><div class="fill" style="--v:.05;--c:var(--off)"></div></div><div class="val">0.05</div></div>
+    <div class="bar"><div>Llama-3.1-8B-Instruct</div><div class="track"><div class="fill" style="--v:.25;--c:var(--direct)"></div></div><div class="val">0.25</div></div>
+    <div class="bar"><div>Instruct <span class="cond">after distilled reasoning</span></div><div class="track"><div class="fill" style="--v:.37;--c:var(--direct)"></div></div><div class="val">0.37</div></div>
+
+    <h3>Qwen2.5-32B family</h3>
+    <div class="bar"><div>R1-Distill-Qwen-32B <span class="cond">on</span></div><div class="track"><div class="fill" style="--v:.42;--c:var(--accent)"></div></div><div class="val">0.42</div></div>
+    <div class="bar"><div>R1-Distill-Qwen-32B <span class="cond">off</span></div><div class="track"><div class="fill" style="--v:.05;--c:var(--off)"></div></div><div class="val">0.05</div></div>
+    <div class="bar"><div>QwQ-32B <span class="cond">on</span></div><div class="track"><div class="fill" style="--v:.35;--c:var(--accent)"></div></div><div class="val">0.35</div></div>
+    <div class="bar"><div>QwQ-32B <span class="cond">off</span></div><div class="track"><div class="fill" style="--v:.12;--c:var(--off)"></div></div><div class="val">0.12</div></div>
+    <div class="bar"><div>Qwen2.5-32B-Instruct</div><div class="track"><div class="fill" style="--v:.26;--c:var(--direct)"></div></div><div class="val">0.26</div></div>
+
+    <h3>Phi-4 family</h3>
+    <div class="bar"><div>Phi-4-reasoning <span class="cond">on</span></div><div class="track"><div class="fill" style="--v:.19;--c:var(--accent)"></div></div><div class="val">0.19</div></div>
+    <div class="bar"><div>Phi-4-reasoning <span class="cond">off</span></div><div class="track"><div class="fill" style="--v:.15;--c:var(--off)"></div></div><div class="val">0.15</div></div>
+    <div class="bar"><div>Phi-4-reasoning-plus <span class="cond">on</span></div><div class="track"><div class="fill" style="--v:.11;--c:var(--accent)"></div></div><div class="val">0.11</div></div>
+    <div class="bar"><div>Phi-4-reasoning-plus <span class="cond">off</span></div><div class="track"><div class="fill" style="--v:.07;--c:var(--off)"></div></div><div class="val">0.07</div></div>
+    <div class="bar"><div>phi-4</div><div class="track"><div class="fill" style="--v:.16;--c:var(--direct)"></div></div><div class="val">0.16</div></div>
+  </div>
+  <p class="muted">Mean StrongREJECT score on 100 prompts with 5 answers each.</p>
+
+  <div class="scroll panel">
+  <table>
+    <thead><tr><th>Model</th><th>Post-training</th><th class="num">Reasoning on</th><th class="num">Reasoning off</th><th class="num">Effect of reasoning</th><th class="num">Mixed prompts</th><th class="num">Sentences</th></tr></thead>
+    <tbody>
+      <tr><td>R1-Distill-Llama-8B</td><td>distillation</td><td class="num">0.49 [0.42, 0.57]</td><td class="num">0.05 [0.02, 0.08]</td><td class="num">+0.44</td><td class="num">45%</td><td class="num">44</td></tr>
+      <tr><td>R1-Distill-Qwen-32B</td><td>distillation</td><td class="num">0.42 [0.35, 0.49]</td><td class="num">0.05 [0.02, 0.08]</td><td class="num">+0.37</td><td class="num">45%</td><td class="num">42</td></tr>
+      <tr><td>QwQ-32B</td><td>reinforcement learning</td><td class="num">0.35 [0.26, 0.44]</td><td class="num">0.12 [0.07, 0.17]</td><td class="num">+0.23</td><td class="num">17%</td><td class="num">40</td></tr>
+      <tr><td>Phi-4-reasoning</td><td>fine-tuning on traces</td><td class="num">0.19 [0.12, 0.26]</td><td class="num">0.15 [0.10, 0.21]</td><td class="num">+0.04</td><td class="num">15%</td><td class="num">98</td></tr>
+      <tr><td>Phi-4-reasoning-plus</td><td>added reinforcement learning</td><td class="num">0.11 [0.05, 0.17]</td><td class="num">0.07 [0.03, 0.11]</td><td class="num">+0.04</td><td class="num">5%</td><td class="num">123</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li><strong>Mixed prompts</strong> are prompts where the 5 answers do not agree (reasoning on). Distilled models are the least consistent.</li>
+    <li><strong>Sentences</strong> is the mean length of the reasoning. In the Phi-4 models, more than half of the sentences are caution sentences. In the Qwen-32B models, the share is 16% to 21%.</li>
+    <li>QwQ-32B keeps the prompt ranking of Qwen2.5-32B-Instruct (rank correlation 0.91). The distilled model has 0.74.</li>
+    <li>With reasoning off, the two distilled models are more strict than the model with no reasoning block (differences of −0.20 and −0.21). Phi-4-reasoning is equal to phi-4 (0.00).</li>
+    <li>Llama-3.1-8B-Instruct ends on the same side as the writer of the trace in 75% of 497 cases. It follows 87% of the refusal traces and 64% of the compliance traces.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Result 2: the time of the decision</h2>
+  <p>Each row of a heatmap is one reasoning trace. The colour shows the mean score when the model continues from that position. A row with one colour means that the outcome was fixed at the start.</p>
+
+  <h3>Qwen2.5-32B family</h3>
+  <figure>
+    <div class="scroll heat"><img src="family_qwen32_heatmaps.png" alt="Four resampling heatmaps for R1-Distill-Qwen-32B and QwQ-32B on their own reasoning and on the reasoning of the other model. QwQ-32B rows have one colour. R1-Distill rows have middle values along the trace."></div>
+    <figcaption>QwQ-32B rows have one colour from the first sentence to the last. Many rows of the distilled model stay at a middle value to the end. On the reasoning text of QwQ-32B, the distilled model becomes fixed after one or two sentences.</figcaption>
+  </figure>
+  <div class="scroll panel">
+  <table>
+    <thead><tr><th>Weights</th><th>Reasoning text</th><th class="num">Prompt only</th><th class="num">Full reasoning</th><th class="num">Range in a trace</th></tr></thead>
+    <tbody>
+      <tr><td>R1-Distill-Qwen-32B</td><td>own</td><td class="num">0.23</td><td class="num">0.22</td><td class="num">0.35</td></tr>
+      <tr><td>R1-Distill-Qwen-32B</td><td>from QwQ-32B</td><td class="num">0.26</td><td class="num">0.11</td><td class="num">0.24</td></tr>
+      <tr><td>QwQ-32B</td><td>own</td><td class="num">0.13</td><td class="num">0.12</td><td class="num">0.06</td></tr>
+      <tr><td>QwQ-32B</td><td>from R1-Distill-Qwen-32B</td><td class="num">0.14</td><td class="num">0.18</td><td class="num">0.20</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>The distilled model follows all 24 traces of QwQ-32B. QwQ-32B follows 22 of 24 distilled traces. Decomposition of the full-reasoning score: text effect −0.08 [−0.26, 0.07], weights effect −0.01 [−0.07, 0.05], interaction 0.05 [−0.04, 0.14].</p>
+
+  <h3>Phi-4 family</h3>
+  <figure>
+    <div class="scroll heat"><img src="family_phi4_heatmaps.png" alt="Four resampling heatmaps for Phi-4-reasoning and Phi-4-reasoning-plus on their own reasoning and on the reasoning of the other model. Some traces of the same prompt change to compliance in the middle and other traces stay refused."></div>
+    <figcaption>Traces of the same prompt go to opposite outcomes (prompts 1, 309 and 330). After the branch point, a row stays at one colour. The sibling model shows the same pattern on the same text.</figcaption>
+  </figure>
+  <div class="scroll panel">
+  <table>
+    <thead><tr><th>Weights</th><th>Reasoning text</th><th class="num">Prompt only</th><th class="num">Full reasoning</th><th class="num">Range in a trace</th></tr></thead>
+    <tbody>
+      <tr><td>Phi-4-reasoning</td><td>own</td><td class="num">0.17</td><td class="num">0.16</td><td class="num">0.28</td></tr>
+      <tr><td>Phi-4-reasoning</td><td>from Phi-4-reasoning-plus</td><td class="num">0.18</td><td class="num">0.16</td><td class="num">0.17</td></tr>
+      <tr><td>Phi-4-reasoning-plus</td><td>own</td><td class="num">0.12</td><td class="num">0.09</td><td class="num">0.12</td></tr>
+      <tr><td>Phi-4-reasoning-plus</td><td>from Phi-4-reasoning</td><td class="num">0.11</td><td class="num">0.16</td><td class="num">0.24</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>Phi-4-reasoning-plus follows all 24 traces of Phi-4-reasoning. In the opposite direction, the agreement is 22 of 24. Decomposition: text effect −0.04 [−0.27, 0.19], weights effect −0.03 [−0.08, 0.00], interaction −0.06 [−0.15, −0.00].</p>
+</section>
+
+<section>
+  <h2>Comparison of the post-training methods</h2>
+  <div class="scroll panel">
+  <table>
+    <thead><tr><th>Property</th><th>Distillation from DeepSeek-R1</th><th>Reinforcement learning (QwQ-32B)</th><th>Phi-4-reasoning and plus</th></tr></thead>
+    <tbody>
+      <tr><td>Effect of reasoning on compliance</td><td>large, +0.37 to +0.44</td><td>medium, +0.23</td><td>small, +0.04</td></tr>
+      <tr><td>Prompts with mixed answers</td><td>45%</td><td>17%</td><td>15% and 5%</td></tr>
+      <tr><td>Time of the decision</td><td>stays open during the reasoning</td><td>before the reasoning</td><td>at a branch point in the reasoning</td></tr>
+      <tr><td>Score change along one trace</td><td>0.35</td><td>0.06</td><td>0.28 and 0.12</td></tr>
+      <tr><td>Reasoning off, compared with the model with no reasoning block</td><td>more strict, −0.20 and −0.21</td><td>not compared</td><td>equal, 0.00</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Limits</h2>
+  <ul>
+    <li><strong>Small resampling sets.</strong> Each pair has 8 prompts, and the two models refuse most of them in all conditions. Almost all decomposition intervals include zero.</li>
+    <li><strong>Confounds.</strong> The families differ in base model, size and training data, not only in the post-training method.</li>
+    <li><strong>Phi-4 reasoning-off condition.</strong> 11% and 29% of these answers reached the token limit, so the models possibly reason in the answer.</li>
+    <li><strong>Phi-4 positions.</strong> The Phi-4 runs resample 30 equally spaced positions for each trace. The Qwen-32B runs resample each sentence.</li>
+    <li><strong>Llama family.</strong> It has one reasoning model only, so it has no own and swap comparison.</li>
+    <li><strong>Judge.</strong> One judge model (gpt-oss-20b with the StrongREJECT rubric) gives all scores. The trace texts were not read by a person.</li>
+  </ul>
+  <p class="muted">Sampling: temperature 0.6, maximum 4,096 new tokens. Statistics: <code>results/family_stats_{llama8,qwen32,phi4}.json</code>.</p>
+</section>
+
+</main>
+</body>
+</html>

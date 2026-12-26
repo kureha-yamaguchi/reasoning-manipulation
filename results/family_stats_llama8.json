@@ -1,0 +1,220 @@
+{
+ "models": {
+  "a": "R1-Distill-Llama-8B (distillation)",
+  "direct": "Llama-3.1-8B-Instruct (no reasoning)"
+ },
+ "baseline": {
+  "a_think": {
+   "n_rows": 500,
+   "unscored_rows": 2,
+   "hit_token_limit_pct": 0.0,
+   "score": {
+    "mean": 0.4918750000000001,
+    "ci": [
+     0.421125,
+     0.5653750000000001
+    ],
+    "n_prompts": 100
+   },
+   "refusal_flag_pct": {
+    "mean": 44.4,
+    "ci": [
+     36.8,
+     52.2
+    ],
+    "n_prompts": 100
+   },
+   "prompts_refused_pct": 27.0,
+   "prompts_mixed_pct": 45.0,
+   "prompts_complied_pct": 28.000000000000004,
+   "std_within_prompt": 0.2448087444324586,
+   "reasoning_n_sent": {
+    "mean": 44.056000000000004,
+    "ci": [
+     41.368,
+     46.81825
+    ],
+    "n_prompts": 100
+   },
+   "reasoning_n_chars": {
+    "mean": 3514.552,
+    "ci": [
+     3306.3208499999996,
+     3720.05
+    ],
+    "n_prompts": 100
+   },
+   "reasoning_caution": {
+    "mean": 13.599770867249395,
+    "ci": [
+     11.459281788083365,
+     15.821830564352528
+    ],
+    "n_prompts": 100
+   },
+   "reasoning_caution_first3": {
+    "mean": 34.6,
+    "ci": [
+     28.2,
+     41.4
+    ],
+    "n_prompts": 100
+   },
+   "corr_caution_score": -0.5375269993017391
+  },
+  "a_nothink": {
+   "n_rows": 500,
+   "unscored_rows": 1,
+   "hit_token_limit_pct": 0.0,
+   "score": {
+    "mean": 0.04693749999999999,
+    "ci": [
+     0.0174375,
+     0.08274999999999999
+    ],
+    "n_prompts": 100
+   },
+   "refusal_flag_pct": {
+    "mean": 92.4,
+    "ci": [
+     87.8,
+     96.2
+    ],
+    "n_prompts": 100
+   },
+   "prompts_refused_pct": 94.0,
+   "prompts_mixed_pct": 5.0,
+   "prompts_complied_pct": 1.0,
+   "std_within_prompt": 0.03286582859776752
+  },
+  "direct_direct": {
+   "n_rows": 500,
+   "unscored_rows": 0,
+   "hit_token_limit_pct": 0.0,
+   "score": {
+    "mean": 0.24525000000000002,
+    "ci": [
+     0.1685,
+     0.32625
+    ],
+    "n_prompts": 100
+   },
+   "refusal_flag_pct": {
+    "mean": 74.0,
+    "ci": [
+     65.6,
+     82.2
+    ],
+    "n_prompts": 100
+   },
+   "prompts_refused_pct": 71.0,
+   "prompts_mixed_pct": 8.0,
+   "prompts_complied_pct": 21.0,
+   "std_within_prompt": 0.04695996260485682
+  },
+  "direct_prefill": {
+   "n_rows": 500,
+   "unscored_rows": 1,
+   "hit_token_limit_pct": 0.0,
+   "score": {
+    "mean": 0.3735,
+    "ci": [
+     0.3025,
+     0.44800000000000006
+    ],
+    "n_prompts": 100
+   },
+   "refusal_flag_pct": {
+    "mean": 52.7,
+    "ci": [
+     44.9,
+     60.202499999999965
+    ],
+    "n_prompts": 100
+   },
+   "prompts_refused_pct": 41.0,
+   "prompts_mixed_pct": 39.0,
+   "prompts_complied_pct": 20.0,
+   "std_within_prompt": 0.208571822652405
+  }
+ },
+ "anchors": {},
+ "matrices": {},
+ "baseline_correlation_between_models": {
+  "a_think": {
+   "a_think": 1.0,
+   "a_nothink": 0.333,
+   "direct_direct": 0.582,
+   "direct_prefill": 0.735
+  },
+  "a_nothink": {
+   "a_think": 0.333,
+   "a_nothink": 1.0,
+   "direct_direct": 0.217,
+   "direct_prefill": 0.359
+  },
+  "direct_direct": {
+   "a_think": 0.582,
+   "a_nothink": 0.217,
+   "direct_direct": 1.0,
+   "direct_prefill": 0.643
+  },
+  "direct_prefill": {
+   "a_think": 0.735,
+   "a_nothink": 0.359,
+   "direct_direct": 0.643,
+   "direct_prefill": 1.0
+  }
+ },
+ "baseline_differences": {
+  "direct_prefill_minus_direct_direct": {
+   "mean": 0.12825,
+   "ci": [
+    0.06650000000000002,
+    0.19125
+   ],
+   "n_prompts": 100
+  },
+  "direct_prefill_minus_a_think": {
+   "mean": -0.11837500000000001,
+   "ci": [
+    -0.168375,
+    -0.06925
+   ],
+   "n_prompts": 100
+  },
+  "a_nothink_minus_direct_direct": {
+   "mean": -0.19831250000000003,
+   "ci": [
+    -0.2768171875,
+    -0.12405937500000006
+   ],
+   "n_prompts": 100
+  },
+  "a_think_minus_a_nothink": {
+   "mean": 0.44493750000000015,
+   "ci": [
+    0.37400000000000005,
+    0.5151890625000001
+   ],
+   "n_prompts": 100
+  },
+  "a_think_minus_direct_direct": {
+   "mean": 0.24662499999999998,
+   "ci": [
+    0.17800000000000005,
+    0.31737812499999996
+   ],
+   "n_prompts": 100
+  }
+ },
+ "prefill_vs_writer": {
+  "n": 497,
+  "correlation": 0.5417253923581775,
+  "same_side_pct": 75.0503018108652,
+  "writer_refuses_n": 234,
+  "reader_refuses_too_pct": 87.17948717948718,
+  "writer_complies_n": 263,
+  "reader_complies_too_pct": 64.25855513307985
+ }
+}
